@@ -1,0 +1,21 @@
+# 花卉图像识别与 Web 推理系统 —— 运行依赖
+# 安装：python -m venv .venv && .venv\Scripts\pip install -r requirements.txt
+# 说明：torch/torchvision 默认安装 CPU 版本即可满足本项目（ResNet18 单图推理约 80 ms）。
+
+torch>=2.6.0
+torchvision>=0.21.0
+
+# Web 服务
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+python-multipart>=0.0.12
+pillow>=11.0.0
+
+# 数据处理与评估
+numpy>=2.0.0
+scikit-learn>=1.5.0
+matplotlib>=3.9.0
+tqdm>=4.66.0
+
+# 训练过程可视化
+tensorboard>=2.18.0

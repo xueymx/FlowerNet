@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# 虚拟环境
+.venv/
+venv/
+
+# 原始数据集（体积大，不入库；提交 manifest 与样例即可）
+dataset/flowers/
+dataset/raw/
+
+# 训练产物
+runs/
+models/*.pth
+models/*.pt
+
+# 临时与开发辅助（不属于交付内容）
+_dev/
+output/
+*.log
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# 项目内部工作记录（非交付内容）
+.workbuddy/

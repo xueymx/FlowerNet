@@ -1,0 +1,295 @@
+# 基于 PyTorch 的花卉图像识别与 Web 推理系统
+
+五类花卉（雏菊 / 蒲公英 / 玫瑰 / 向日葵 / 郁金香）图像分类，使用 ResNet18
+迁移学习训练，FastAPI 提供推理服务，原生 HTML/CSS/JS 前端支持**图片识别**与
+**摄像头实时识别**两种模式。
+
+---
+
+## 1. 项目简介
+
+| 项目 | 说明 |
+|------|------|
+| 任务类型 | 单标签图像分类（5 类） |
+| 数据集 | Kaggle [Flowers Recognition](https://www.kaggle.com/datasets/alxmamaev/flowers-recognition)，4317 张真实照片 |
+| 模型 | ResNet18（ImageNet 预训练，全量微调），11.18 M 参数 |
+| 输入尺寸 | 3 × 224 × 224 |
+| 训练设备 | CPU 可跑通（3022 张训练集约 2–4 分钟/epoch，20 epoch 约 1 小时） |
+| 服务 | FastAPI + Uvicorn，默认 `127.0.0.1:8000` |
+| 前端 | 原生 HTML/CSS/JS，无构建步骤，离线可用 |
+
+系统提供两个入口：`http://127.0.0.1:8000/` 打开网页，`http://127.0.0.1:8000/docs`
+打开交互式接口文档。
+
+---
+
+## 2. 环境安装
+
+要求 Python 3.10+（本项目在 3.13 上验证）。全程使用虚拟环境，避免污染全局环境。
+
+```bash
+# 1) 创建并激活虚拟环境
+python -m venv .venv
+
+# Windows (cmd / PowerShell)
+.venv\Scripts\activate
+# macOS / Linux
+source .venv/bin/activate
+
+# 2) 安装依赖
+pip install -r requirements.txt
+```
+
+PyPI 官方源下载 torch 约 250 MB，国内网络可换镜像：
+
+```bash
+pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
+```
+
+> 若镜像缺少 Python 3.13 的 torch 轮子（报 `No matching distribution found`），
+> 直接改用默认官方源即可。
+
+验证安装：
+
+```bash
+python -c "import torch, torchvision, fastapi; print(torch.__version__, torchvision.__version__)"
+```
+
+---
+
+## 3. 数据获取
+
+1. 打开 Kaggle 数据集页，登录后点击 **Download**（需同意条款），得到
+   `flowers-recognition.zip`。
+2. 解压到 `dataset/flowers/`，确保目录结构如下（`flowers/` 这一层可有可无）：
+
+```
+dataset/flowers/
+├─ daisy/        # 764 张
+├─ dandelion/    # 1052 张
+├─ rose/         # 784 张
+├─ sunflower/    # 733 张
+└─ tulip/        # 984 张
+```
+
+3. 生成划分清单（会自动做感知哈希去重）：
+
+```bash
+python src/prepare_data.py --raw dataset/flowers
+```
+
+输出：
+
+```
+dataset/dataset_manifest.csv     # relpath, label, split, phash, width, height
+dataset/class_distribution.csv   # 类别 × 集合 的分布表
+dataset/samples/                 # 10 张样例图
+dataset/prepare_summary.json     # 去重与划分统计
+```
+
+脚本会把「同一张图或它的近似副本」全部收进同一个集合，防止训练集与测试集
+出现重复样本导致指标虚高。默认汉明距离阈值 5，可用 `--phash-threshold` 调整。
+
+---
+
+## 4. 训练
+
+```bash
+# 主实验：ResNet18 全量微调（推荐，也是 best_model.pth 的来源）
+python src/train.py --arch resnet18 --epochs 20 --lr 3e-4 --run-name resnet18_finetune_lr3e-4
+
+# 对照实验 E2：冻结主干，只训练分类头
+python src/train.py --arch resnet18 --freeze --epochs 20 --lr 1e-3 --run-name resnet18_frozen_lr1e-3
+
+# 对照实验 E1：自定义四层 CNN，从零训练（输入 128）
+python src/train.py --arch custom_cnn --image-size 128 --epochs 25 --lr 1e-3 --run-name baseline_cnn_lr1e-3
+```
+
+关键超参数（`src/train.py` 中存在默认值，无需每次输入）：
+
+| 参数 | 取值 | 说明 |
+|------|------|------|
+| 优化器 | AdamW | weight_decay 1e-4 |
+| 学习率 | 3e-4（微调）/ 1e-3（冻结、CNN） | 配合 CosineAnnealingLR |
+| batch size | 32 | |
+| epoch | 20 | CNN 对照组 25 |
+| label smoothing | 0.05 | 缓解过拟合与过度自信 |
+| 随机种子 | 42 | torch / numpy / random 统一 |
+
+**选模判据是验证集 Macro-F1，不是准确率。** 五类样本量不等，准确率会被
+dandelion 这类大类别带偏；Macro-F1 对每类等权，小类别掉分时能立刻暴露。
+
+训练产物：
+
+```
+runs/resnet18_finetune_lr3e-4/     # TensorBoard 事件文件
+    history.csv / history.json     # 逐 epoch 指标
+models/best_model.pth              # 验证集 F1 最高的权重
+models/model_config.json           # 类别、尺寸、指标等元信息
+```
+
+---
+
+## 5. TensorBoard
+
+```bash
+tensorboard --logdir runs
+```
+
+浏览器打开 `http://localhost:6006`。可以查看：
+
+- `Loss/train`、`Loss/val` — 判断是否过拟合（训练降、验证升即过拟合）
+- `Accuracy/train`、`Accuracy/val`
+- `F1/val_macro` — 选模依据
+- `LR` — 余弦退火曲线
+- `batch/train_samples` — 训练增强后的真实输入长什么样
+
+三组实验会在同一个界面里按颜色区分，直接横向对比收敛速度与最终高度。
+
+---
+
+## 6. 评估
+
+```bash
+python src/evaluate.py --split test
+```
+
+输出到 `report/metrics/`：
+
+```
+per_class_test.csv          # 逐类 precision / recall / f1 / support
+confusion_matrix_test.csv   # 混淆矩阵数据
+confusion_matrix_test.png   # 混淆矩阵热力图（中文标签，可直接放报告）
+errors_test.csv             # 全部错分样本，含真实类、预测类与置信度
+metrics_test.json           # 汇总指标
+```
+
+---
+
+## 7. 启动服务与前端
+
+```bash
+python src/app.py
+```
+
+浏览器访问 `http://127.0.0.1:8000/`。页面顶部可在两种模式间切换：
+
+- **图片识别**：拖拽或点选上传，返回类别、置信度、Top-3 与推理耗时
+- **实时识别**：调用摄像头连续取帧，走同一个 `/predict` 接口
+
+也可以用 uvicorn 直接启动：
+
+```bash
+uvicorn app:app --app-dir src --host 127.0.0.1 --port 8000
+```
+
+> **摄像头为什么必须用 127.0.0.1 访问？** 浏览器的 `getUserMedia` 只在安全上下文
+> 下可用（https 或 localhost）。用 `file://` 直接打开页面、或通过局域网 IP 访问，
+> 实时按钮会被前端主动禁用并给出提示，不会静默失败。
+
+---
+
+## 8. 接口说明
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | `/` | 前端页面 |
+| GET | `/health` | 健康检查，返回模型是否就绪 |
+| GET | `/model-info` | 模型名称、版本、类别、输入尺寸、设备、指标 |
+| POST | `/predict` | multipart 字段 `file`，返回预测结果 |
+
+`POST /predict` 响应示例：
+
+```json
+{
+  "prediction": "tulip",
+  "label_zh": "郁金香",
+  "confidence": 0.936,
+  "top3": [
+    {"class": "tulip", "label_zh": "郁金香", "score": 0.936},
+    {"class": "rose", "label_zh": "玫瑰", "score": 0.041},
+    {"class": "dandelion", "label_zh": "蒲公英", "score": 0.013}
+  ],
+  "low_confidence": false,
+  "latency_ms": 87.4,
+  "model_version": "resnet18-v1",
+  "model_name": "ResNet18（ImageNet 预训练，微调）",
+  "image_size": 224
+}
+```
+
+错误码：`400` 文件无效或类型不支持、`413` 超过 10 MB、`503` 模型未就绪。
+
+命令行推理：
+
+```bash
+python src/predict.py dataset/samples/sample_01_daisy.jpg
+```
+
+---
+
+## 9. 目录结构
+
+```
+.
+├─ README.md
+├─ requirements.txt
+├─ source_repository.txt
+├─ src/
+│  ├─ prepare_data.py    # 去重、分层划分、生成 manifest
+│  ├─ dataset.py         # Dataset 与 transforms（训练/评估/推理共用）
+│  ├─ model.py           # 网络结构、权重保存与加载
+│  ├─ train.py           # 训练主程序，写 TensorBoard
+│  ├─ evaluate.py        # 独立评估，指标与混淆矩阵
+│  ├─ predict.py         # 单张图片推理
+│  └─ app.py             # FastAPI 服务入口
+├─ frontend/             # index.html / style.css / script.js
+├─ dataset/              # manifest、分布表、样例（图片本身不入库）
+├─ runs/                 # TensorBoard 日志
+├─ models/               # best_model.pth、model_config.json
+└─ report/               # 评估图表与项目设计报告
+```
+
+`dataset.py` 与 `model.py` 被训练、评估、推理三处共同引用。这两个文件如果把
+预处理或网络定义各自复制一份到别的脚本里，迟早会出现「训练用 224、部署用 128」
+的尺寸错配，表现为模型训练准确率 90%、上线只有 60%。共用是唯一可靠的做法。
+
+---
+
+## 10. 已知问题与说明
+
+1. **数据集授权**：Kaggle 版本为社区整理的公开数据集，原始出处与再分发许可
+   未在页面上明确声明。课程作业范围内使用无争议，若需对外发布建议改用
+   [Oxford 102 Flowers](https://www.robots.ox.ac.uk/~vgg/data/flowers/102/)（学术用途明确）。
+2. **CPU 推理速度**：单图约 80 ms，实时模式有效帧率约 3–4 帧/秒。这是
+   每帧都要完整跑一次 ResNet18 的必然结果，不是实现缺陷。
+3. **实时模式的类别跳变**：单帧结果会在相近类别间抖动，前端用最近 5 帧加权
+   投票平滑（权重 5:4:3:2:1）。对准目标后停住两三秒再读数最稳。
+4. **类别外样本**：模型只有五个输出，遇到类别外的花会给一个「最像的」结果。
+   置信度低于 60% 时页面会提示人工确认，但这只是提示，不是拒识机制。
+5. **多花同框**：一张图里有多朵不同花时，模型只输出一个整体判断，
+   因为它做的是图像级分类而非目标检测。
+
+---
+
+## 11. 复现实验的完整命令序列
+
+```bash
+python -m venv .venv && .venv\Scripts\activate
+pip install -r requirements.txt
+
+# 数据（需先手动下载解压到 dataset/flowers）
+python src/prepare_data.py --raw dataset/flowers
+
+# 三组实验
+python src/train.py --arch custom_cnn --image-size 128 --epochs 25 --lr 1e-3 --run-name baseline_cnn_lr1e-3
+python src/train.py --arch resnet18 --freeze --epochs 20 --lr 1e-3 --run-name resnet18_frozen_lr1e-3
+python src/train.py --arch resnet18 --epochs 20 --lr 3e-4 --run-name resnet18_finetune_lr3e-4
+
+# 评估与可视化
+python src/evaluate.py --split test
+tensorboard --logdir runs
+
+# 启动服务
+python src/app.py
+```
