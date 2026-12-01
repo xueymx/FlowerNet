@@ -71,10 +71,17 @@ def pick_device(prefer: str = "auto") -> torch.device:
     return torch.device("cpu")
 
 
-def run_epoch(model, loader, criterion, device, optimizer=None, desc="") -> tuple[float, float, np.ndarray, np.ndarray]:
+def run_epoch(model, loader, criterion, device, optimizer=None, desc="", frozen_backbone=False) -> tuple[float, float, np.ndarray, np.ndarray]:
     """跑一轮。optimizer 为 None 时是验证模式，不更新参数。"""
     training = optimizer is not None
     model.train(training)
+
+    if training and frozen_backbone:
+        # 冻结主干时 BN 层也保持在 eval：否则会用当前 batch 的均值方差
+        # 覆盖 ImageNet 的统计量，冻结就失去了「复用预训练特征」的意义。
+        for module in model.modules():
+            if isinstance(module, nn.BatchNorm2d):
+                module.eval()
 
     total_loss = 0.0
     total_correct = 0
@@ -230,7 +237,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"\nEpoch {epoch}/{args.epochs}  lr={current_lr:.2e}")
 
         train_loss, train_acc, _, _ = run_epoch(
-            model, train_loader, criterion, device, optimizer, desc="train"
+            model, train_loader, criterion, device, optimizer, desc="train",
+            frozen_backbone=args.freeze,
         )
         val_loss, val_acc, val_preds, val_labels = run_epoch(
             model, val_loader, criterion, device, None, desc="val  "
