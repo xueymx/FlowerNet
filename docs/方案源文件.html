@@ -1,0 +1,1480 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="docx-page-size" content="A4">
+<title>基于 PyTorch 的花卉图像识别与 Web 推理系统——项目设计方案</title>
+<style>
+:root {
+  /* Typography */
+  --ff-heading: "微软雅黑", "Microsoft YaHei", sans-serif;
+  --ff-body: "微软雅黑", "Microsoft YaHei", sans-serif;
+  --ff-mono: "Consolas", "Source Code Pro", monospace;
+  --fs-cover-label: 11pt;
+  --fs-cover-title: 24pt;
+  --fs-cover-sub: 14pt;
+  --fs-h1: 18pt;
+  --fs-h2: 14pt;
+  --fs-h3: 12pt;
+  --fs-body: 12pt;
+  --fs-table: 10pt;
+  --fs-code: 9pt;
+  --fs-toc: 10pt;
+  --fs-note: 10pt;
+  --lh-body: 1.65;
+  --lh-heading: 1.35;
+  --lh-toc: 1.75;
+  --fw-bold: 700;
+  --fw-semi: 600;
+  --fw-normal: 400;
+  /* Color */
+  --color-primary: #1565C0;
+  --color-secondary: #0288D1;
+  --color-accent: #00897B;
+  --color-text: #212121;
+  --color-muted: #5F6B7A;
+  --color-heading: #102A56;
+  --color-border: #C9D3DF;
+  --color-bg: #FFFFFF;
+  --color-surface: #EEF3F9;
+  --color-cover-band: #F2F6FB;
+  --color-on-primary: #FFFFFF;
+  /* Spacing */
+  --sp-paragraph: 0.62em;
+  --sp-section: 1.9em;
+  --sp-block: 0.9em;
+  --sp-card: 0.85em 1.0em;
+  --sp-cover-top: 3.2em;
+  --sp-cover-gap: 0.7em;
+  --sp-cover-meta: 5.5em;
+  /* Layout */
+  --page-content-width: 16cm;
+  /* Border */
+  --w-rule: 1px;
+  --w-accent: 3px;
+}
+body {
+  max-width: var(--page-content-width);
+  margin-left: auto;
+  margin-right: auto;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--ff-body);
+  font-size: var(--fs-body);
+}
+@page { margin: 2.4cm 2.5cm 2.2cm 2.5cm; @bottom-center { content: counter(page); } }
+@page cover { margin: 2.4cm 2.5cm 2.2cm 2.5cm; @bottom-center { content: none; } }
+section[role="cover"] { page: cover; }
+.toc-list, .toc-list ol, .toc-list ul { list-style: none; margin: 0; padding: 0; }
+h1, h2, h3 { string-set: none; }
+</style>
+</head>
+<body>
+
+<section role="cover">
+  <p style="font-family:var(--ff-heading);font-size:var(--fs-cover-label);line-height:1.5;color:var(--color-accent);font-weight:var(--fw-bold);letter-spacing:0.08em;text-align:center;text-indent:0;margin:var(--sp-cover-top) 0 var(--sp-cover-gap) 0">深度学习案例 · 课程项目设计方案</p>
+  <p style="font-family:var(--ff-heading);font-size:var(--fs-cover-title);line-height:var(--lh-heading);color:var(--color-heading);font-weight:var(--fw-bold);text-align:center;text-indent:0;margin:0 0 var(--sp-cover-gap) 0">基于 PyTorch 的花卉图像识别<br>与 Web 推理系统</p>
+  <p style="font-family:var(--ff-heading);font-size:var(--fs-cover-sub);line-height:var(--lh-heading);color:var(--color-primary);font-weight:var(--fw-semi);text-align:center;text-indent:0;margin:0 0 var(--sp-cover-gap) 0">项目设计方案</p>
+  <p style="font-family:var(--ff-body);font-size:var(--fs-note);line-height:1.7;color:var(--color-muted);text-align:center;text-indent:0;margin:0 0 var(--sp-cover-meta) 0">五类花卉图像分类 · 迁移学习 · TensorBoard 过程可视化 · FastAPI 实时推理</p>
+  <table style="width:100%;border-collapse:collapse;border:var(--w-rule) solid var(--color-border);margin:0 0 var(--sp-block) 0"><tbody>
+    <tr>
+      <td style="width:26%;padding:var(--sp-card);background:var(--color-surface);border-bottom:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-heading);font-weight:var(--fw-semi);text-align:left;text-indent:0">课程名称</td>
+      <td style="padding:var(--sp-card);border-bottom:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">深度学习案例</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);background:var(--color-surface);border-bottom:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-heading);font-weight:var(--fw-semi);text-align:left;text-indent:0">专业班级</td>
+      <td style="padding:var(--sp-card);border-bottom:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">＿＿＿＿＿＿＿＿＿＿＿＿</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);background:var(--color-surface);border-bottom:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-heading);font-weight:var(--fw-semi);text-align:left;text-indent:0">学生姓名</td>
+      <td style="padding:var(--sp-card);border-bottom:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">＿＿＿＿＿＿＿＿＿＿＿＿</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);background:var(--color-surface);border-bottom:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-heading);font-weight:var(--fw-semi);text-align:left;text-indent:0">学　　号</td>
+      <td style="padding:var(--sp-card);border-bottom:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">＿＿＿＿＿＿＿＿＿＿＿＿</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);background:var(--color-surface);border-bottom:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-heading);font-weight:var(--fw-semi);text-align:left;text-indent:0">指导教师</td>
+      <td style="padding:var(--sp-card);border-bottom:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">＿＿＿＿＿＿＿＿＿＿＿＿</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);background:var(--color-surface);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-heading);font-weight:var(--fw-semi);text-align:left;text-indent:0">方案版本</td>
+      <td style="padding:var(--sp-card);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">V1.0　2026 年 11 月</td>
+    </tr>
+  </tbody></table>
+  <p style="font-family:var(--ff-body);font-size:var(--fs-note);line-height:1.8;color:var(--color-muted);text-align:left;text-indent:0;background:var(--color-cover-band);padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);margin:0">本文件为项目实施前的设计方案，用于固定选题、数据、模型、实验、工程与交付六项技术决策。文中样本数量、超参数与实验配置为可执行的具体值；实验指标的目标值为努力方向，正式提交的项目设计报告必须以本人真实运行结果替换，不得沿用本方案中的预期数字。</p>
+</section>
+
+<section role="cover">
+<p style="font-family:var(--ff-heading);font-size:var(--fs-h2);line-height:var(--lh-heading);color:var(--color-heading);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:0 0 var(--sp-block) 0;padding-bottom:0.3em;border-bottom:var(--w-accent) solid var(--color-primary)">目录</p>
+<nav class="doc-toc" aria-label="文档目录">
+<ol class="toc-list" style="font-family:var(--ff-body);font-size:var(--fs-toc);line-height:var(--lh-toc);color:var(--color-text);text-align:left;text-indent:0">
+  <li style="margin:0.25em 0"><a href="#section-1" style="color:var(--color-text);text-decoration:none;font-weight:var(--fw-semi)">1　项目概述</a>
+    <ol>
+      <li><a href="#section-1-1" style="color:var(--color-muted);text-decoration:none">1.1　选题与背景</a></li>
+      <li><a href="#section-1-2" style="color:var(--color-muted);text-decoration:none">1.2　建设目标</a></li>
+      <li><a href="#section-1-3" style="color:var(--color-muted);text-decoration:none">1.3　方案定位与边界</a></li>
+    </ol>
+  </li>
+  <li style="margin:0.25em 0"><a href="#section-2" style="color:var(--color-text);text-decoration:none;font-weight:var(--fw-semi)">2　需求分析与验收对齐</a>
+    <ol>
+      <li><a href="#section-2-1" style="color:var(--color-muted);text-decoration:none">2.1　硬性验收要求拆解</a></li>
+      <li><a href="#section-2-2" style="color:var(--color-muted);text-decoration:none">2.2　功能需求</a></li>
+      <li><a href="#section-2-3" style="color:var(--color-muted);text-decoration:none">2.3　非功能要求</a></li>
+    </ol>
+  </li>
+  <li style="margin:0.25em 0"><a href="#section-3" style="color:var(--color-text);text-decoration:none;font-weight:var(--fw-semi)">3　数据集方案</a>
+    <ol>
+      <li><a href="#section-3-1" style="color:var(--color-muted);text-decoration:none">3.1　数据来源与授权</a></li>
+      <li><a href="#section-3-2" style="color:var(--color-muted);text-decoration:none">3.2　数据规模核算</a></li>
+      <li><a href="#section-3-3" style="color:var(--color-muted);text-decoration:none">3.3　数据划分</a></li>
+      <li><a href="#section-3-4" style="color:var(--color-muted);text-decoration:none">3.4　数据清洗与质量检查</a></li>
+      <li><a href="#section-3-5" style="color:var(--color-muted);text-decoration:none">3.5　样例与统计呈现</a></li>
+    </ol>
+  </li>
+  <li style="margin:0.25em 0"><a href="#section-4" style="color:var(--color-text);text-decoration:none;font-weight:var(--fw-semi)">4　技术路线与系统架构</a>
+    <ol>
+      <li><a href="#section-4-1" style="color:var(--color-muted);text-decoration:none">4.1　总体架构</a></li>
+      <li><a href="#section-4-2" style="color:var(--color-muted);text-decoration:none">4.2　技术选型</a></li>
+      <li><a href="#section-4-3" style="color:var(--color-muted);text-decoration:none">4.3　工程目录结构</a></li>
+    </ol>
+  </li>
+  <li style="margin:0.25em 0"><a href="#section-5" style="color:var(--color-text);text-decoration:none;font-weight:var(--fw-semi)">5　模型方案</a>
+    <ol>
+      <li><a href="#section-5-1" style="color:var(--color-muted);text-decoration:none">5.1　模型选择</a></li>
+      <li><a href="#section-5-2" style="color:var(--color-muted);text-decoration:none">5.2　网络结构</a></li>
+      <li><a href="#section-5-3" style="color:var(--color-muted);text-decoration:none">5.3　训练配置</a></li>
+      <li><a href="#section-5-4" style="color:var(--color-muted);text-decoration:none">5.4　模型保存与加载</a></li>
+    </ol>
+  </li>
+  <li style="margin:0.25em 0"><a href="#section-6" style="color:var(--color-text);text-decoration:none;font-weight:var(--fw-semi)">6　实验方案</a>
+    <ol>
+      <li><a href="#section-6-1" style="color:var(--color-muted);text-decoration:none">6.1　实验矩阵</a></li>
+      <li><a href="#section-6-2" style="color:var(--color-muted);text-decoration:none">6.2　TensorBoard 记录规范</a></li>
+      <li><a href="#section-6-3" style="color:var(--color-muted);text-decoration:none">6.3　结果呈现与误差分析</a></li>
+    </ol>
+  </li>
+  <li style="margin:0.25em 0"><a href="#section-7" style="color:var(--color-text);text-decoration:none;font-weight:var(--fw-semi)">7　前端与接口方案</a>
+    <ol>
+      <li><a href="#section-7-1" style="color:var(--color-muted);text-decoration:none">7.1　页面结构</a></li>
+      <li><a href="#section-7-2" style="color:var(--color-muted);text-decoration:none">7.2　接口设计</a></li>
+      <li><a href="#section-7-3" style="color:var(--color-muted);text-decoration:none">7.3　真实性保障</a></li>
+      <li><a href="#section-7-4" style="color:var(--color-muted);text-decoration:none">7.4　异常处理</a></li>
+      <li><a href="#section-7-5" style="color:var(--color-muted);text-decoration:none">7.5　摄像头实时识别</a></li>
+    </ol>
+  </li>
+  <li style="margin:0.25em 0"><a href="#section-8" style="color:var(--color-text);text-decoration:none;font-weight:var(--fw-semi)">8　工程与交付方案</a>
+    <ol>
+      <li><a href="#section-8-1" style="color:var(--color-muted);text-decoration:none">8.1　代码仓库规范</a></li>
+      <li><a href="#section-8-2" style="color:var(--color-muted);text-decoration:none">8.2　打包与命名</a></li>
+      <li><a href="#section-8-3" style="color:var(--color-muted);text-decoration:none">8.3　报告撰写映射</a></li>
+      <li><a href="#section-8-4" style="color:var(--color-muted);text-decoration:none">8.4　演示视频脚本</a></li>
+    </ol>
+  </li>
+  <li style="margin:0.25em 0"><a href="#section-9" style="color:var(--color-text);text-decoration:none;font-weight:var(--fw-semi)">9　实施计划</a>
+    <ol>
+      <li><a href="#section-9-1" style="color:var(--color-muted);text-decoration:none">9.1　里程碑</a></li>
+      <li><a href="#section-9-2" style="color:var(--color-muted);text-decoration:none">9.2　任务分解</a></li>
+    </ol>
+  </li>
+  <li style="margin:0.25em 0"><a href="#section-10" style="color:var(--color-text);text-decoration:none;font-weight:var(--fw-semi)">10　风险与应对</a></li>
+  <li style="margin:0.25em 0"><a href="#section-11" style="color:var(--color-text);text-decoration:none;font-weight:var(--fw-semi)">11　验收自查清单</a></li>
+  <li style="margin:0.25em 0"><a href="#section-12" style="color:var(--color-text);text-decoration:none;font-weight:var(--fw-semi)">12　参考资源</a></li>
+</ol>
+</nav>
+</section>
+
+<section role="body" data-page-restart="1">
+<div class="executive-summary" style="margin:0 0 var(--sp-section) 0;padding:var(--sp-card);background:var(--color-surface);border-top:var(--w-accent) solid var(--color-primary)">
+<p style="font-family:var(--ff-heading);font-size:var(--fs-h3);line-height:var(--lh-heading);color:var(--color-heading);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:0 0 0.5em 0">方案摘要</p>
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">本方案为「基于 PyTorch 的花卉图像识别与 Web 推理系统」的实施设计。选题为五类花卉图像分类，使用 4317 张真实拍摄照片，按 7∶1.5∶1.5 分层划分并做哈希去重，从机制上排除跨集合数据泄漏。</p>
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">模型主线为 ImageNet 预训练 ResNet18 迁移学习，配自定义四层 CNN 作为基线，共设三组对照实验，训练过程以 TensorBoard 记录五类标量，最佳权重按验证集 Macro-F1 选出。</p>
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">前端采用 FastAPI 加原生 HTML/CSS/JavaScript，页面显示的类别、置信度、Top-3 与耗时全部来自 best_model.pth 的实时推理，脚本中不保留任何类别常量，使结果造假在机制上不成立。</p>
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0">交付按课程六项硬性材料组织：源码仓库、best_model.pth、runs/ 日志、Word 报告、演示视频与运行说明。整体按三周推进，第三周专门预留报告撰写与视频录制时间。</p>
+</div>
+
+
+<h1 id="section-1" style="font-family:var(--ff-heading);font-size:var(--fs-h1);line-height:var(--lh-heading);color:var(--color-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-section) 0 var(--sp-block) 0;padding-bottom:0.25em;border-bottom:var(--w-rule) solid var(--color-border)">1　项目概述</h1>
+
+<h2 id="section-1-1" style="font-family:var(--ff-heading);font-size:var(--fs-h2);line-height:var(--lh-heading);color:var(--color-heading);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-block) 0 0.4em 0">1.1　选题与背景</h2>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">本项目选题为「基于 PyTorch 的花卉图像识别与 Web 推理系统」，属于课程要求中的图像分类方向。选择花卉识别而非其他视觉任务，基于三点判断：一是类别边界相对清晰，五种常见花卉在形态、花瓣层数、花序结构上差异明显，模型收敛过程可解释，便于在报告中做误差分析；二是数据获取成本低，公开数据集规模适中，无需自建标注流水线即可满足「真实数据」要求；三是任务闭环短，一张图片进、一个类别出，前端能直观展示，符合「可运行展示」的验收导向。</p>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">业务场景设定为「拍照识别花卉品种」：用户在浏览器上传一张花卉照片，系统返回品种名称、置信度、Top-3 候选与推理耗时，用于科普导览、园艺辅助识别或自然观察记录。系统只做整图分类，不定位花朵位置，也不处理一图多花的情形，这一边界在项目概述中即明确，避免验收时对能力产生误解。</p>
+
+<h2 id="section-1-2" style="font-family:var(--ff-heading);font-size:var(--fs-h2);line-height:var(--lh-heading);color:var(--color-heading);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-block) 0 0.4em 0">1.2　建设目标</h2>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">项目需要交付的不是一个能跑通的脚本，而是一条完整可验证的证据链：数据从何而来、如何划分；模型如何训练、为何选择该权重；权重是否真的被前端调用。围绕这条链，本方案设定六项可验收目标。</p>
+
+<table style="width:100%;border-collapse:collapse;margin:0 0 var(--sp-block) 0">
+  <thead>
+    <tr>
+      <th style="width:26%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">目标</th>
+      <th style="padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">可验收成果</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-heading);font-weight:var(--fw-semi);text-align:left;text-indent:0;background:var(--color-surface)">真实数据闭环</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">五类真实花卉图片 4317 张，独立划分清单，清洗记录，不少于 10 张标注样例</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-heading);font-weight:var(--fw-semi);text-align:left;text-indent:0;background:var(--color-surface)">模型训练与评估</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">PyTorch 训练脚本，best_model.pth，测试集指标表与混淆矩阵</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-heading);font-weight:var(--fw-semi);text-align:left;text-indent:0;background:var(--color-surface)">过程可视化</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">runs/ 下不少于 3 组实验日志，TensorBoard 可读取 Loss、Accuracy、学习率曲线</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-heading);font-weight:var(--fw-semi);text-align:left;text-indent:0;background:var(--color-surface)">网页展示</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">上传图片后实时调用模型，返回类别、置信度、Top-3、耗时，含异常提示</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-heading);font-weight:var(--fw-semi);text-align:left;text-indent:0;background:var(--color-surface)">可复现交付</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">GitHub 源码链接、Word 报告、MP4 演示视频、README 与完整运行说明</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-heading);font-weight:var(--fw-semi);text-align:left;text-indent:0;background:var(--color-surface)">现场可演示</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">现场上传未参与训练的图片，一次操作内完成推理并展示 TensorBoard</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2 id="section-1-3" style="font-family:var(--ff-heading);font-size:var(--fs-h2);line-height:var(--lh-heading);color:var(--color-heading);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-block) 0 0.4em 0">1.3　方案定位与边界</h2>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">本文件是项目实施前的设计方案，不是最终提交的项目设计报告。它的作用是先把选题、数据、模型、实验、工程、交付六件事的技术决策固定下来，让后续编码、训练、写作、录制按同一套约定推进，避免出现「报告写的模型和代码里的模型不是同一个」这类返工。</p>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">方案中给出的类别数量、样本数量、超参数、指标目标均为可执行的具体值，不需要二次决策；实验指标的目标值（例如测试集 Macro-F1 不低于 0.88）是努力方向而非承诺值，最终报告必须以真实运行结果替换，不得沿用方案中的预期数字。</p>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0;padding:var(--sp-card);background:var(--color-surface);border-left:var(--w-accent) solid var(--color-accent)">&nbsp;&nbsp;需要特别强调的是课程要求中的一条硬约束：完整源代码链接、best_model.pth、runs/ 日志、Loss 曲线、Word 报告、演示视频六项缺一不可，且不允许用静态截图代替真实训练过程。本要求优先于课程文档的其他说明，方案后续所有设计都围绕这条约束展开。</p>
+
+<h1 id="section-2" style="font-family:var(--ff-heading);font-size:var(--fs-h1);line-height:var(--lh-heading);color:var(--color-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-section) 0 var(--sp-block) 0;padding-bottom:0.25em;border-bottom:var(--w-rule) solid var(--color-border)">2　需求分析与验收对齐</h1>
+
+<h2 id="section-2-1" style="font-family:var(--ff-heading);font-size:var(--fs-h2);line-height:var(--lh-heading);color:var(--color-heading);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-block) 0 0.4em 0">2.1　硬性验收要求拆解</h2>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">课程要求文本较长，但真正决定成败的是若干条可判定的验收点。下表把要求逐条落到本方案的对应产出与证据，作为后续排期与自查的唯一依据。</p>
+
+<table style="width:100%;border-collapse:collapse;margin:0 0 var(--sp-block) 0">
+  <thead>
+    <tr>
+      <th style="width:30%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">验收要求</th>
+      <th style="width:36%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">本方案对应产出</th>
+      <th style="padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">验收时的证据</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">真实数据，注明来源与授权</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">Kaggle 公开花卉数据集，报告中写明来源页、下载日期、许可说明</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">数据来源章节 + dataset_manifest.csv</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">数据划分与无泄漏</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">按文件哈希去重后分层划分 7∶1.5∶1.5</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">划分清单 + 统计表 + 样例图</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">使用 PyTorch 完成训练</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">train.py 实现 Dataset、DataLoader、反向传播与权重保存</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">现场展示训练代码关键段</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">保存最佳模型</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">models/best_model.pth，按验证集 Macro-F1 选择</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">加载权重并完成一次推理的截图</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">TensorBoard 记录</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">runs/ 下 3 个实验目录，5 类标量</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">现场启动 TensorBoard 展示曲线</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">至少 3 组实验对比</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">E1 基线 CNN、E2 冻结主干、E3 全量微调</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">实验对照表 + 曲线差异说明</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">前端实时调用模型</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">FastAPI 接口 + 原生页面，结果由权重推理产生</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">现场上传新图片得到结果</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">报告为可打开的 .docx</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">14 章结构，含 7 类必备图表</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">打开文档逐节核对</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">演示视频 5–8 分钟</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">按分镜录制，含 TensorBoard 与前端现场操作</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">播放视频逐段核对</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2 id="section-2-2" style="font-family:var(--ff-heading);font-size:var(--fs-h2);line-height:var(--lh-heading);color:var(--color-heading);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-block) 0 0.4em 0">2.2　功能需求</h2>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">功能需求按「用户能做什么」而非「代码有什么函数」来定义，便于前端页面与接口设计直接对齐。</p>
+
+<table style="width:100%;border-collapse:collapse;margin:0 0 var(--sp-block) 0">
+  <thead>
+    <tr>
+      <th style="width:12%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">编号</th>
+      <th style="width:24%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">功能</th>
+      <th style="padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">验收要点</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-primary);font-weight:var(--fw-semi);text-align:left;text-indent:0">F1</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">上传图片</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">支持 JPG、PNG、WEBP，单文件不超过 10 MB</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-primary);font-weight:var(--fw-semi);text-align:left;text-indent:0;background:var(--color-surface)">F2</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">图片预览</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">选择后立即显示缩略图、文件名与大小</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-primary);font-weight:var(--fw-semi);text-align:left;text-indent:0">F3</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">输入校验</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">校验扩展名与真实格式，拒绝空文件、损坏文件、超限文件</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-primary);font-weight:var(--fw-semi);text-align:left;text-indent:0;background:var(--color-surface)">F4</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">实时推理</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">调用 best_model.pth，返回五类概率分布</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-primary);font-weight:var(--fw-semi);text-align:left;text-indent:0">F5</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">结果展示</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">显示预测类别（中英文）、置信度、Top-3、推理耗时</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-primary);font-weight:var(--fw-semi);text-align:left;text-indent:0;background:var(--color-surface)">F6</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">重新预测</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">提供「重新选择 / 再次预测」按钮，不刷新页面即可换图</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-primary);font-weight:var(--fw-semi);text-align:left;text-indent:0">F7</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">状态反馈</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">加载中、成功、失败三种状态均有明确提示</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-primary);font-weight:var(--fw-semi);text-align:left;text-indent:0;background:var(--color-surface)">F8</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">模型信息</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">页面展示模型名称、版本、输入尺寸、运行设备</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-primary);font-weight:var(--fw-semi);text-align:left;text-indent:0">F9</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">实时识别</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">摄像头连续取帧，走同一接口推理，结果经多帧投票平滑</td>
+    </tr>
+  </tbody>
+</table>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">实时识别与图片识别共用同一个 /predict 接口：前端负责取帧、节流与结果平滑，后端不需要区分两种来源，因此新增该功能不引入任何服务端改动。两条路径的预处理配置完全相同，同一画面在两种模式下必然给出一致结果。页面顶部用分段控件切换两种模式，详见 7.5 节。</p>
+
+<h2 id="section-2-3" style="font-family:var(--ff-heading);font-size:var(--fs-h2);line-height:var(--lh-heading);color:var(--color-heading);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-block) 0 0.4em 0">2.3　非功能要求</h2>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">可复现性要求固定随机种子（torch、numpy、random 统一设为 42），并在报告中记录 PyTorch、torchvision、Python 的具体版本与所有超参数；训练、评估、推理三处的预处理必须来自同一份配置，防止出现训练用 224×224、部署用 128×128 的尺寸错配。</p>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">可用性要求模型在服务启动时加载一次并常驻内存，加载失败直接拒绝启动并写入日志，不允许服务在「模型缺失」状态下对外提供接口。性能目标为 CPU 单图端到端耗时不超过 500 毫秒（含网络传输），容器健康检查 10 秒内返回。安全性要求对上传文件做类型与大小双校验、文件名随机化、临时文件及时清理、日志不记录原始文件名。</p>
+
+<h1 id="section-3" style="font-family:var(--ff-heading);font-size:var(--fs-h1);line-height:var(--lh-heading);color:var(--color-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-section) 0 var(--sp-block) 0;padding-bottom:0.25em;border-bottom:var(--w-rule) solid var(--color-border)">3　数据集方案</h1>
+
+<h2 id="section-3-1" style="font-family:var(--ff-heading);font-size:var(--fs-h2);line-height:var(--lh-heading);color:var(--color-heading);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-block) 0 0.4em 0">3.1　数据来源与授权</h2>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">数据采用 Kaggle 公开数据集 Flowers Recognition，包含 daisy（雏菊）、dandelion（蒲公英）、rose（玫瑰）、sunflower（向日葵）、tulip（郁金香）五类真实拍摄照片，共 4317 张，按类别分目录存放，无需额外标注。</p>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">该数据集为社区整理的公开图像集合，页面未标注明确的开放许可证。方案采取的处理方式是：在报告中如实写明「数据集页面未提供明确许可证声明，本项目仅将其用于课程学习与模型评估，不用于任何商业用途」，同时保留下载日期与页面链接作为溯源证据；不采集人脸、车牌、住宅内部等可识别个人信息；提交的样例图统一去除 EXIF 中的定位与设备信息。若评阅教师对授权有更高要求，备选方案为 Oxford Flowers 102 数据集，取其中若干类别子集，其学术使用许可更为清晰。</p>
+
+<h2 id="section-3-2" style="font-family:var(--ff-heading);font-size:var(--fs-h2);line-height:var(--lh-heading);color:var(--color-heading);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-block) 0 0.4em 0">3.2　数据规模核算</h2>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">课程要求图像分类项目不少于 300 张、不少于 3 个类别、每类不少于 50 张。本数据集在三个维度上都留有余量，属于「规模足够但不冗余」的档位，适合 CPU 或单卡环境在课程学时内完成多轮实验。</p>
+
+<table style="width:100%;border-collapse:collapse;margin:0 0 var(--sp-block) 0">
+  <thead>
+    <tr>
+      <th style="width:22%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">类别</th>
+      <th style="width:22%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">中文名</th>
+      <th style="width:22%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:right;text-indent:0">样本数</th>
+      <th style="padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:right;text-indent:0">占比</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">daisy</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">雏菊</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:right;text-indent:0">764</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:right;text-indent:0">17.7%</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">dandelion</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">蒲公英</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:right;text-indent:0;background:var(--color-surface)">1052</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:right;text-indent:0;background:var(--color-surface)">24.4%</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">rose</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">玫瑰</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:right;text-indent:0">784</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:right;text-indent:0">18.2%</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">sunflower</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">向日葵</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:right;text-indent:0;background:var(--color-surface)">733</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:right;text-indent:0;background:var(--color-surface)">17.0%</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">tulip</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">郁金香</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:right;text-indent:0">984</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:right;text-indent:0">22.8%</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-heading);font-weight:var(--fw-bold);text-align:left;text-indent:0;background:var(--color-surface)">合计</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">—</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-heading);font-weight:var(--fw-bold);text-align:right;text-indent:0;background:var(--color-surface)">4317</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-heading);font-weight:var(--fw-bold);text-align:right;text-indent:0;background:var(--color-surface)">100%</td>
+    </tr>
+  </tbody>
+</table>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">类别分布最大与最小相差 319 张，不平衡度约 1.44 倍，属于轻度不均衡。方案不做重采样，而是在训练时启用类别加权损失（权重取类别频率的倒数并归一化）与数据增强，把不均衡控制在可解释范围内；报告中需给出加权前后的对比说明，证明处理是有依据的而非随手加的。</p>
+
+<h2 id="section-3-3" style="font-family:var(--ff-heading);font-size:var(--fs-h2);line-height:var(--lh-heading);color:var(--color-heading);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-block) 0 0.4em 0">3.3　数据划分</h2>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">划分按 7∶1.5∶1.5 的比例分层抽样，以类别为单位独立执行，保证每个集合的类别分布与总体一致。划分前先计算每张图片的感知哈希（pHash），把哈希距离过近的图片归为同一组，整组只进入一个集合，从机制上排除「同一张图或近似重复图跨集合」的数据泄漏。</p>
+
+<table style="width:100%;border-collapse:collapse;margin:0 0 var(--sp-block) 0">
+  <thead>
+    <tr>
+      <th style="width:24%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">类别</th>
+      <th style="padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:right;text-indent:0">训练集</th>
+      <th style="padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:right;text-indent:0">验证集</th>
+      <th style="padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:right;text-indent:0">测试集</th>
+      <th style="padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:right;text-indent:0">合计</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">daisy</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:right;text-indent:0">535</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:right;text-indent:0">115</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:right;text-indent:0">114</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:right;text-indent:0">764</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">dandelion</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:right;text-indent:0;background:var(--color-surface)">736</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:right;text-indent:0;background:var(--color-surface)">158</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:right;text-indent:0;background:var(--color-surface)">158</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:right;text-indent:0;background:var(--color-surface)">1052</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">rose</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:right;text-indent:0">549</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:right;text-indent:0">118</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:right;text-indent:0">117</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:right;text-indent:0">784</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">sunflower</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:right;text-indent:0;background:var(--color-surface)">513</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:right;text-indent:0;background:var(--color-surface)">110</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:right;text-indent:0;background:var(--color-surface)">110</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:right;text-indent:0;background:var(--color-surface)">733</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">tulip</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:right;text-indent:0">689</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:right;text-indent:0">148</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:right;text-indent:0">147</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:right;text-indent:0">984</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-heading);font-weight:var(--fw-bold);text-align:left;text-indent:0;background:var(--color-surface)">合计</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-heading);font-weight:var(--fw-bold);text-align:right;text-indent:0;background:var(--color-surface)">3022</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-heading);font-weight:var(--fw-bold);text-align:right;text-indent:0;background:var(--color-surface)">649</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-heading);font-weight:var(--fw-bold);text-align:right;text-indent:0;background:var(--color-surface)">646</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-heading);font-weight:var(--fw-bold);text-align:right;text-indent:0;background:var(--color-surface)">4317</td>
+    </tr>
+  </tbody>
+</table>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">三个集合的职责必须严格区分：训练集更新参数，验证集用于选择最佳 Epoch 与调参，测试集只在最终评估时打开一次。方案明确禁止「用测试集反复调参再报告最好一轮」的做法，因为这会让指标失去泛化意义；报告中的测试指标必须来自一次完整评估脚本的输出。</p>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">划分结果写入 dataset/dataset_manifest.csv，字段包含相对路径、类别、所属集合、图片宽高、文件哈希、来源标识。该文件是「划分清单」的实体证据，报告中的数据规模表必须与它逐项对齐。</p>
+
+<h2 id="section-3-4" style="font-family:var(--ff-heading);font-size:var(--fs-h2);line-height:var(--lh-heading);color:var(--color-heading);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-block) 0 0.4em 0">3.4　数据清洗与质量检查</h2>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">清洗不只是删坏图，更重要的是留下可追溯的记录。方案设定五项检查，每项都在报告中以表格形式给出处理数量。</p>
+
+<table style="width:100%;border-collapse:collapse;margin:0 0 var(--sp-block) 0">
+  <thead>
+    <tr>
+      <th style="width:22%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">检查项</th>
+      <th style="padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">处理规则</th>
+      <th style="width:24%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">记录方式</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">格式统一</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">统一转 RGB，仅保留 JPG、PNG、WEBP</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">记录转换与丢弃数量</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">尺寸检查</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">最短边小于 96 px 的图片人工复核，过小的不参与训练</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">记录剔除清单</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">损坏文件</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">Pillow 打开失败或截断的文件直接剔除</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">记录文件名与错误类型</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">重复检查</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">pHash 距离小于阈值的归组，跨集合重复的按组剔除</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">记录重复组数量</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">隐私处理</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">剔除含可识别人脸的图片，样例图去除 EXIF</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">记录处理条数</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2 id="section-3-5" style="font-family:var(--ff-heading);font-size:var(--fs-h2);line-height:var(--lh-heading);color:var(--color-heading);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-block) 0 0.4em 0">3.5　样例与统计呈现</h2>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">报告需至少 10 张清晰样例图并标明类别，方案要求每类各取 2 张，图注格式统一为「图 X 类别名（文件名）」，文件名与 manifest 中记录一致，便于评阅教师抽查。类别分布用柱状图呈现，横轴为类别、纵轴为样本数，同一图中用不同填充区分训练、验证、测试三个集合，一图同时说明「规模」与「划分」两件事，比两张图更省版面。</p>
+
+<h1 id="section-4" style="font-family:var(--ff-heading);font-size:var(--fs-h1);line-height:var(--lh-heading);color:var(--color-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-section) 0 var(--sp-block) 0;padding-bottom:0.25em;border-bottom:var(--w-rule) solid var(--color-border)">4　技术路线与系统架构</h1>
+
+<h2 id="section-4-1" style="font-family:var(--ff-heading);font-size:var(--fs-h2);line-height:var(--lh-heading);color:var(--color-heading);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-block) 0 0.4em 0">4.1　总体架构</h2>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">系统分为离线训练与在线推理两条链路，两者唯一的耦合点是 models/best_model.pth 与 models/model_config.json 两个文件。离线链路读取真实数据，经预处理后训练模型，指标写入 TensorBoard，最佳权重落盘；在线链路由 FastAPI 在启动时加载权重，前端只负责上传与渲染，不持有任何预测答案。</p>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">这种「一个权重、两条链路」的结构带来一个直接好处：验收时若要证明前端没有写死结果，只需替换权重文件或临时改名，页面立刻报错或输出改变，造假在机制上就不成立。</p>
+
+<h2 id="section-4-2" style="font-family:var(--ff-heading);font-size:var(--fs-h2);line-height:var(--lh-heading);color:var(--color-heading);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-block) 0 0.4em 0">4.2　技术选型</h2>
+
+<table style="width:100%;border-collapse:collapse;margin:0 0 var(--sp-block) 0">
+  <thead>
+    <tr>
+      <th style="width:20%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">层次</th>
+      <th style="width:32%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">选型</th>
+      <th style="padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">理由</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">深度学习框架</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">PyTorch 2.x + torchvision</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">课程指定，Dataset 与 transforms 生态完整</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">模型</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">ResNet18（ImageNet 预训练）</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">11.18 M 参数，CPU 可训练，迁移学习效果好</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">基线模型</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">自定义四层 CNN</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">作为对照实验，证明迁移学习的增益</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">推理服务</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">FastAPI + Uvicorn</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">自带表单解析与接口文档，比 Flask 少写样板代码</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">前端</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">原生 HTML + CSS + JavaScript</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">无构建步骤，评阅教师可直接打开源码核对</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">过程可视化</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">TensorBoard</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">课程要求，Loss 与 Accuracy 曲线为标准证据</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">部署（可选）</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">Docker</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">固化依赖，非硬性要求，作为加分项</td>
+    </tr>
+  </tbody>
+</table>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">框架选择 FastAPI 而不是课程示例中的 Flask，理由是 FastAPI 对上传文件的处理更直接（UploadFile），返回 JSON 也更规范；但方案同时保留 Flask 版本作为备选，若运行环境对 Python 版本有限制，可整体回退，接口语义不变。</p>
+
+<h2 id="section-4-3" style="font-family:var(--ff-heading);font-size:var(--fs-h2);line-height:var(--lh-heading);color:var(--color-heading);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-block) 0 0.4em 0">4.3　工程目录结构</h2>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">目录结构严格对齐课程要求，任何新增脚本都必须落在既有目录内，不新建顶层文件夹，避免验收时找不到文件。</p>
+
+<table style="width:100%;border-collapse:collapse;margin:0 0 var(--sp-block) 0"><tbody>
+  <tr>
+    <td style="padding:var(--sp-card);background:var(--color-surface);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0">
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">班级_项目名称/</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">├─ README.md</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">├─ requirements.txt</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">├─ source_repository.txt</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">├─ src/</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">│　├─ train.py　　　# 训练主程序，写 TensorBoard</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">│　├─ evaluate.py　 # 独立测试集评估，输出指标与混淆矩阵</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">│　├─ predict.py　　 # 单张图片推理</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">│　├─ model.py　　　 # 模型结构，训练与推理共用</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">│　├─ dataset.py　　 # Dataset 与 transforms 定义</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">│　├─ prepare_data.py # 划分、去重、生成 manifest</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">│　└─ app.py　　　　# FastAPI 服务入口</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">├─ frontend/</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">│　├─ index.html</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">│　├─ style.css</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">│　└─ script.js</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">├─ dataset/</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">│　├─ dataset_manifest.csv</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">│　└─ samples/　　　# 至少 10 张样例图</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">├─ runs/　　　　　　# TensorBoard 日志，3 个实验目录</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">├─ models/</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">│　├─ best_model.pth</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">│　└─ model_config.json</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">├─ report/</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">│　└─ 项目设计报告.docx</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">└─ video/</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">　　└─ 演示视频链接.txt</p>
+    </td>
+  </tr>
+</tbody></table>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">其中 dataset.py 与 model.py 单独抽出的原因很实际：训练、评估、推理三处如果各自复制一份预处理和网络定义，必然出现版本漂移，最终表现为「训练 91%、推理 60%」。共用一份定义是唯一可靠的做法。</p>
+
+<h1 id="section-5" style="font-family:var(--ff-heading);font-size:var(--fs-h1);line-height:var(--lh-heading);color:var(--color-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-section) 0 var(--sp-block) 0;padding-bottom:0.25em;border-bottom:var(--w-rule) solid var(--color-border)">5　模型方案</h1>
+
+<h2 id="section-5-1" style="font-family:var(--ff-heading);font-size:var(--fs-h2);line-height:var(--lh-heading);color:var(--color-heading);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-block) 0 0.4em 0">5.1　模型选择</h2>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">最终模型采用 ImageNet 预训练的 ResNet18，把最后的全连接层替换为五类输出。选择理由有三条：残差结构在中小规模数据上稳定，不易出现梯度消失；11.18 M 参数量在 CPU 上单图推理约 80 毫秒量级，满足前端交互体验；torchvision 提供标准预训练权重，迁移学习只需几十轮即可收敛，符合课程学时约束。</p>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">备选的 EfficientNet-B0 精度略高但推理更慢，MobileNetV3 更快但小数据集上易欠拟合，两者都不作为主线，仅在报告中作为「后续优化方向」提及，不占用实验轮次。</p>
+
+<h2 id="section-5-2" style="font-family:var(--ff-heading);font-size:var(--fs-h2);line-height:var(--lh-heading);color:var(--color-heading);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-block) 0 0.4em 0">5.2　网络结构</h2>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">模型结构定义在 src/model.py 中，训练与推理共同导入，不复制第二份。</p>
+
+<table style="width:100%;border-collapse:collapse;margin:0 0 var(--sp-block) 0"><tbody>
+  <tr>
+    <td style="padding:var(--sp-card);background:var(--color-surface);border:var(--w-rule) solid var(--color-border);text-align:left;text-indent:0">
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">import torch.nn as nn</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">from torchvision import models</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0"> </p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">class FlowerClassifier(nn.Module):</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">　　def __init__(self, num_classes=5, pretrained=True):</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">　　　　super().__init__()</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">　　　　weights = models.ResNet18_Weights.IMAGENET1K_V1 if pretrained else None</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">　　　　self.backbone = models.resnet18(weights=weights)</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">　　　　in_features = self.backbone.fc.in_features</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">　　　　self.backbone.fc = nn.Sequential(</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">　　　　　　nn.Dropout(0.4),</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">　　　　　　nn.Linear(in_features, num_classes),</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">　　　　)</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0"> </p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">　　def forward(self, x):</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">　　　　return self.backbone(x)</p>
+    </td>
+  </tr>
+</tbody></table>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">分类头前加 Dropout(0.4) 是针对本数据集的规模做的正则化处理：3022 张训练样本对 11 M 参数的模型而言偏少，全量微调时训练准确率很容易冲到 99%，加 Dropout 与标签平滑可以把训练与验证的差距控制在可解释范围内。</p>
+
+<h2 id="section-5-3" style="font-family:var(--ff-heading);font-size:var(--fs-h2);line-height:var(--lh-heading);color:var(--color-heading);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-block) 0 0.4em 0">5.3　训练配置</h2>
+
+<table style="width:100%;border-collapse:collapse;margin:0 0 var(--sp-block) 0">
+  <thead>
+    <tr>
+      <th style="width:24%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">项目</th>
+      <th style="width:38%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">配置</th>
+      <th style="padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">说明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">输入尺寸</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">3 × 224 × 224</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">与 ImageNet 预训练一致</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">输出类别</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">5 类</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">顺序固定，与 model_config.json 一致</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">损失函数</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">CrossEntropyLoss(label_smoothing=0.05)</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">抑制过度自信</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">优化器</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">AdamW，weight_decay=1e-4</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">解耦权重衰减</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">学习率</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">3e-4，CosineAnnealingLR</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">余弦退火，末期稳定</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">批次大小</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">32</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">CPU 内存可承受</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">轮数</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">ResNet18 12 轮 / 自定义 CNN 25 轮</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">防止无效训练</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">随机种子</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">42</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">固定 torch、numpy、random</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">最佳模型判据</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">验证集 Macro-F1</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">优于单看准确率</td>
+    </tr>
+  </tbody>
+</table>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">用 Macro-F1 而非准确率作为选模判据，是因为五类样本量不等，准确率会被 dandelion 这类大类别带偏；Macro-F1 对每类等权，能更真实反映小类别（sunflower 733 张）的表现。</p>
+
+<h2 id="section-5-4" style="font-family:var(--ff-heading);font-size:var(--fs-h2);line-height:var(--lh-heading);color:var(--color-heading);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-block) 0 0.4em 0">5.4　模型保存与加载</h2>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">保存的不只是权重，还包括让权重可被解释的元信息。方案要求 models/ 目录下同时存在两个文件：best_model.pth 保存 state_dict，model_config.json 保存类别顺序、输入尺寸、归一化均值方差、模型名称与训练时间。</p>
+
+<table style="width:100%;border-collapse:collapse;margin:0 0 var(--sp-block) 0"><tbody>
+  <tr>
+    <td style="padding:var(--sp-card);background:var(--color-surface);border:var(--w-rule) solid var(--color-border);text-align:left;text-indent:0">
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0"># 保存</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">torch.save(model.state_dict(), "models/best_model.pth")</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0"> </p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0"># 加载</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">device = torch.device("cuda" if torch.cuda.is_available() else "cpu")</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">model = FlowerClassifier(num_classes=5, pretrained=False)</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">model.load_state_dict(torch.load("models/best_model.pth", map_location=device))</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">model.to(device).eval()</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">with torch.no_grad():</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">　　probs = model(x).softmax(dim=1)</p>
+    </td>
+  </tr>
+</tbody></table>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">注意加载时必须传 pretrained=False，否则会先下载一次 ImageNet 权重再被覆盖，在无网环境中直接报错。这是本项目最容易在验收现场翻车的一处细节，README 中单独列出说明。</p>
+
+<h1 id="section-6" style="font-family:var(--ff-heading);font-size:var(--fs-h1);line-height:var(--lh-heading);color:var(--color-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-section) 0 var(--sp-block) 0;padding-bottom:0.25em;border-bottom:var(--w-rule) solid var(--color-border)">6　实验方案</h1>
+
+<h2 id="section-6-1" style="font-family:var(--ff-heading);font-size:var(--fs-h2);line-height:var(--lh-heading);color:var(--color-heading);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-block) 0 0.4em 0">6.1　实验矩阵</h2>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">课程要求至少 3 组实验并做对比，方案设计的三组实验各有明确的验证目的，不是为凑数量而改超参。</p>
+
+<table style="width:100%;border-collapse:collapse;margin:0 0 var(--sp-block) 0">
+  <thead>
+    <tr>
+      <th style="width:8%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">编号</th>
+      <th style="width:22%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">模型</th>
+      <th style="width:24%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">关键设置</th>
+      <th style="width:24%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">验证目的</th>
+      <th style="padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">目标指标</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-primary);font-weight:var(--fw-semi);text-align:left;text-indent:0">E1</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">自定义 CNN（4 层卷积）</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">128×128，25 Epoch，AdamW 1e-3</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">建立基线，证明任务可学</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">Top-1 ≥ 0.70</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-primary);font-weight:var(--fw-semi);text-align:left;text-indent:0;background:var(--color-surface)">E2</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">ResNet18 冻结主干</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">224×224，12 Epoch，lr 1e-3</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">验证预训练特征的迁移价值</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">Top-1 ≥ 0.85</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-primary);font-weight:var(--fw-semi);text-align:left;text-indent:0">E3</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">ResNet18 全量微调</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">224×224，12 Epoch，lr 3e-4</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">选定最终模型</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">Macro-F1 ≥ 0.88</td>
+    </tr>
+  </tbody>
+</table>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">三组实验共用同一份数据划分与同一个测试集，只改变被验证的变量。E1 与 E2 的差距直接说明迁移学习的作用，E2 与 E3 的差距说明全量微调的收益；若 E3 相对 E2 提升不足 2 个百分点，报告中应如实说明「冻结主干已足够」，而不是硬说微调有效。</p>
+
+<h2 id="section-6-2" style="font-family:var(--ff-heading);font-size:var(--fs-h2);line-height:var(--lh-heading);color:var(--color-heading);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-block) 0 0.4em 0">6.2　TensorBoard 记录规范</h2>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">每个实验使用独立日志目录，命名规则为「模型_策略_学习率」，目录名必须与报告中的实验名逐字一致，否则评阅教师无法对应。</p>
+
+<table style="width:100%;border-collapse:collapse;margin:0 0 var(--sp-block) 0"><tbody>
+  <tr>
+    <td style="padding:var(--sp-card);background:var(--color-surface);border:var(--w-rule) solid var(--color-border);text-align:left;text-indent:0">
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">runs/</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">├── baseline_cnn_lr1e-3/</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">├── resnet18_frozen_lr1e-3/</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">└── resnet18_finetune_lr3e-4/</p>
+    </td>
+  </tr>
+</tbody></table>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">每个 Epoch 记录五项标量：Loss/train、Loss/val、Accuracy/train、Accuracy/val、LearningRate。训练结束必须调用 writer.close() 并 flush，否则 events 文件可能不完整、TensorBoard 打开后曲线缺失。启动命令统一为 tensorboard --logdir runs --port 6006。</p>
+
+<h2 id="section-6-3" style="font-family:var(--ff-heading);font-size:var(--fs-h2);line-height:var(--lh-heading);color:var(--color-heading);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-block) 0 0.4em 0">6.3　结果呈现与误差分析</h2>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">最终评估输出一张指标表与一张混淆矩阵，指标包含 Top-1 Accuracy、Macro Precision、Macro Recall、Macro F1、CPU 单图耗时。混淆矩阵必须用测试集（646 张）计算，不能混入验证集。</p>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">误差分析要求给出不少于 5 个正确案例与 2 个错误案例，每个案例附原图、真实标签、预测标签与置信度。方案预判本项目最可能出现的两类混淆：一是 daisy 与 dandelion，两者都是黄色花心加细长花瓣，远景构图相似；二是 rose 与 tulip 在花苞状态下轮廓接近。改进方向对应为：增加远景与花苞状态样本、加入随机裁剪与色彩抖动、对低置信度样本引入人工复核提示。分析必须落到具体图片，不写「模型还需优化」这类无诊断价值的结论。</p>
+
+<h1 id="section-7" style="font-family:var(--ff-heading);font-size:var(--fs-h1);line-height:var(--lh-heading);color:var(--color-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-section) 0 var(--sp-block) 0;padding-bottom:0.25em;border-bottom:var(--w-rule) solid var(--color-border)">7　前端与接口方案</h1>
+
+<h2 id="section-7-1" style="font-family:var(--ff-heading);font-size:var(--fs-h2);line-height:var(--lh-heading);color:var(--color-heading);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-block) 0 0.4em 0">7.1　页面结构</h2>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">页面采用「左上传、右结果」的双栏布局，电脑屏幕一次操作即可完成选图、识别、看结果，不需要滚动。</p>
+
+<table style="width:100%;border-collapse:collapse;margin:0 0 var(--sp-block) 0">
+  <thead>
+    <tr>
+      <th style="width:20%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">区域</th>
+      <th style="width:42%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">内容</th>
+      <th style="padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">交互要求</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">顶部状态栏</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">项目名称、模型名称与版本、服务状态</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">模型未加载时显示明确错误</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">左侧上传区</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">拖拽或点选上传、图片预览、文件名与大小</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">支持重新选择，实时校验</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">右侧结果区</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">预测类别（中英）、置信度、Top-3 条形、推理耗时</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">结果由接口返回，不写死</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">底部信息区</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">五类说明、示例图片、使用提示</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">静态内容，可折叠</td>
+    </tr>
+  </tbody>
+</table>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">结果区用横向条形表示 Top-3 概率，比纯文字更直观；置信度低于 0.60 时追加「建议人工确认」提示，避免把高置信度等同于正确。</p>
+
+<h2 id="section-7-2" style="font-family:var(--ff-heading);font-size:var(--fs-h2);line-height:var(--lh-heading);color:var(--color-heading);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-block) 0 0.4em 0">7.2　接口设计</h2>
+
+<table style="width:100%;border-collapse:collapse;margin:0 0 var(--sp-block) 0">
+  <thead>
+    <tr>
+      <th style="width:12%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">方法</th>
+      <th style="width:20%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">路径</th>
+      <th style="width:34%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">功能</th>
+      <th style="padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">返回</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-accent);text-align:left;text-indent:0">GET</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">/</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">返回前端页面</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">HTML</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-primary);text-align:left;text-indent:0;background:var(--color-surface)">POST</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">/predict</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">上传图片并推理</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">JSON</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-accent);text-align:left;text-indent:0">GET</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">/health</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">健康检查</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">JSON + 状态码</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-accent);text-align:left;text-indent:0;background:var(--color-surface)">GET</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">/model-info</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">模型名称、类别、输入尺寸、设备</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">JSON</td>
+    </tr>
+  </tbody>
+</table>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">/predict 的成功响应体固定为以下结构，前端只按此结构渲染：</p>
+
+<table style="width:100%;border-collapse:collapse;margin:0 0 var(--sp-block) 0"><tbody>
+  <tr>
+    <td style="padding:var(--sp-card);background:var(--color-surface);border:var(--w-rule) solid var(--color-border);text-align:left;text-indent:0">
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">{</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">　"prediction": "tulip",</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">　"label_zh": "郁金香",</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">　"confidence": 0.936,</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">　"top3": [</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">　　{"class": "tulip", "score": 0.936},</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">　　{"class": "rose", "score": 0.041},</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">　　{"class": "dandelion", "score": 0.013}</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">　],</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">　"latency_ms": 87.4,</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">　"model_version": "resnet18-v1"</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">}</p>
+    </td>
+  </tr>
+</tbody></table>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">后端处理流程固定为五步：读入字节流、Pillow 打开并 verify、转 RGB、套用与训练一致的 transforms、model.eval() 与 no_grad 推理。任何一步失败都返回结构化错误（code 与 message），不允许抛出裸异常导致 500。</p>
+
+<h2 id="section-7-3" style="font-family:var(--ff-heading);font-size:var(--fs-h2);line-height:var(--lh-heading);color:var(--color-heading);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-block) 0 0.4em 0">7.3　真实性保障</h2>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">课程明确「前端结果写死不得分」，方案从三个层面做机制性保障：一是 script.js 中不存在任何类别字符串常量，所有类别文本均由接口返回值填充；二是页面显示的 model_version 来自 /model-info，若模型文件被替换，版本号随之变化；三是验收前做一次「改权重测试」，把 best_model.pth 临时替换为一个未训练的权重，页面输出应明显退化，验证通过后再恢复。</p>
+
+<h2 id="section-7-4" style="font-family:var(--ff-heading);font-size:var(--fs-h2);line-height:var(--lh-heading);color:var(--color-heading);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-block) 0 0.4em 0">7.4　异常处理</h2>
+
+<table style="width:100%;border-collapse:collapse;margin:0 0 var(--sp-block) 0">
+  <thead>
+    <tr>
+      <th style="width:30%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">场景</th>
+      <th style="width:34%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">处理</th>
+      <th style="padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">用户可见反馈</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">文件超过 10 MB</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">前端拦截并提示，后端再次校验</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">「图片超过 10 MB，请压缩后重试」</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">扩展名伪装</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">Pillow 打开失败，返回 400</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">「文件不是有效图片」</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">空文件</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">前端拦截</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">「请先选择图片」</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">模型未加载</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">服务启动失败，接口返回 503</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">「模型未就绪，请联系管理员」</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">推理异常</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">捕获异常并记录日志</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">「预测失败，请重试」</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">浏览器不支持摄像头</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">检测 navigator.mediaDevices 是否存在</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">「当前浏览器不支持摄像头，请使用图片识别」</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">用户拒绝授权</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">捕获 NotAllowedError，不重复弹窗</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">「已拒绝摄像头授权，可在地址栏重新允许」</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">无可用设备</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">捕获 NotFoundError</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">「未检测到摄像头，请改用手动上传」</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">非安全上下文</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">非 https 且非 localhost 时直接禁用按钮</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">「摄像头需要 https 或 localhost 环境」</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2 id="section-7-5" style="font-family:var(--ff-heading);font-size:var(--fs-h2);line-height:var(--lh-heading);color:var(--color-heading);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-block) 0 0.4em 0">7.5　摄像头实时识别</h2>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">实时识别不新增接口，而是把图片识别连续调用起来。页面顶部的分段控件在「图片识别 / 实时识别」之间切换，两块面板原地互换，不弹窗也不跳转，演示时一次点击即可换模式，切回图片模式时已选图片仍然保留。</p>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">取帧链路固定为四步：getUserMedia 取得视频流，离屏 canvas 把短边缩放到 384 像素，toBlob 以 JPEG 质量 0.8 编码，再作为 multipart 字段 file 提交到同一个 /predict。缩放与压缩都在前端完成，单帧体积约 20 KB，既压住了传输开销，也让 CPU 推理耗时成为唯一的瓶颈。</p>
+
+<table style="width:100%;border-collapse:collapse;margin:0 0 var(--sp-block) 0">
+  <thead>
+    <tr>
+      <th style="width:22%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">环节</th>
+      <th style="width:40%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">做法</th>
+      <th style="padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">原因</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">请求节流</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">上一帧未返回不发下一帧</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">避免请求堆积导致延迟雪崩</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">自适应间隔</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">间隔取上次延迟的 1.4 倍，限制在 240–900 毫秒</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">机器快则多问，机器慢则少问</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">失败退避</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">连续 3 次失败降到 1 帧/秒</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">服务异常时不刷屏报错</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">后台降频</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">页面不可见时降为 600 毫秒一次</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">用户在别的标签页时无需实时刷新</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">资源释放</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">关闭摄像头或离开页面时 stop 全部 track</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">设备指示灯必须熄灭</td>
+    </tr>
+  </tbody>
+</table>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">单帧结果直接显示会在两类之间来回跳变。显示值取最近 5 帧的加权投票结果，权重按由新到旧为 5:4:3:2:1，聚合票数占总票数之比作为置信度，因此短暂的低置信度误判不会立刻改变显示结论。画面上同时显示当前帧率与往返延迟，让「停住两三秒再读数」这条建议有可观测的依据。点击「拍下这一帧」则冻结当前画面转入图片模式，可对同一张图重新核对 Top-3。</p>
+
+<table style="width:100%;border-collapse:collapse;margin:0 0 var(--sp-block) 0">
+  <thead>
+    <tr>
+      <th style="width:26%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">指标</th>
+      <th style="width:34%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">目标</th>
+      <th style="padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">口径</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">取帧分辨率</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">短边 384 像素</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">canvas 缩放后</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">单帧往返延迟</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">不超过 300 毫秒</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">CPU，含网络传输与推理</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">有效刷新率</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">不低于 2 帧/秒</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">稳定光照下实测</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">连续运行</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">10 分钟无内存增长</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">浏览器任务管理器观察</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">模式切换</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">一次点击完成，已选图片不丢失</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">人工操作确认</td>
+    </tr>
+  </tbody>
+</table>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">浏览器安全上下文是唯一的硬约束：getUserMedia 只在 https 或 localhost 下可用。本地演示通过 127.0.0.1:8000 访问即满足条件；若把页面放到纯 http 的局域网地址打开，前端检测到安全上下文不满足会直接禁用实时按钮并给出说明，避免出现「点了没反应」的现场事故。</p>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">验收方式为对准真实花朵连续观察 30 秒：识别结果不应在两类之间反复跳变，控制台无报错，关闭摄像头后设备指示灯熄灭，再切回图片模式时已选图片仍在。</p>
+
+
+<h1 id="section-8" style="font-family:var(--ff-heading);font-size:var(--fs-h1);line-height:var(--lh-heading);color:var(--color-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-section) 0 var(--sp-block) 0;padding-bottom:0.25em;border-bottom:var(--w-rule) solid var(--color-border)">8　工程与交付方案</h1>
+
+<h2 id="section-8-1" style="font-family:var(--ff-heading);font-size:var(--fs-h2);line-height:var(--lh-heading);color:var(--color-heading);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-block) 0 0.4em 0">8.1　代码仓库规范</h2>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">源码托管在 GitHub，仓库公开可访问。要求保留真实的增量提交历史，按「数据准备 → 模型与训练 → 评估与可视化 → 服务与前端 → 文档」的顺序分阶段提交，不使用「一次导入全部代码」的方式，因为课程明确不接受只有最终版本的仓库。</p>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">source_repository.txt 中填写三项：平台、项目地址、仓库可见性。README.md 与报告中的运行说明保持一致，包含项目简介、仓库链接、环境安装、数据获取、训练、评估、TensorBoard、前端启动、模型说明与已知问题九项。</p>
+
+<h2 id="section-8-2" style="font-family:var(--ff-heading);font-size:var(--fs-h2);line-height:var(--lh-heading);color:var(--color-heading);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-block) 0 0.4em 0">8.2　打包与命名</h2>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">压缩包命名为「班级_项目名称.zip」，内部结构与第 4.3 节目录一致。由于数据集原始体量约 200 MB，压缩包内只放 dataset_manifest.csv 与 samples/ 下的样例图，原始数据通过 README 中的下载方式获取，这符合课程「数据集体量较大可不提交全部原始数据」的允许范围，但来源说明、划分清单与样例图不得省略。</p>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">提交前必须完整走一遍「解压 → 按 README 安装 → 训练 → 启动前端」的流程，任何一步依赖本机环境（如硬编码的绝对路径、本机 CUDA 版本）都要改掉。</p>
+
+<h2 id="section-8-3" style="font-family:var(--ff-heading);font-size:var(--fs-h2);line-height:var(--lh-heading);color:var(--color-heading);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-block) 0 0.4em 0">8.3　报告撰写映射</h2>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">报告按课程要求的 14 章结构撰写，另单列 AI 工具使用说明，正文约 18 页。七类必备图表在方案阶段即分配好位置，避免写作时临时找图。</p>
+
+<table style="width:100%;border-collapse:collapse;margin:0 0 var(--sp-block) 0">
+  <thead>
+    <tr>
+      <th style="width:30%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">必备图 / 表</th>
+      <th style="width:20%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">计划位置</th>
+      <th style="padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">说明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">系统流程图</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">第 2 章</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">离线训练与在线推理两条链</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">数据类别分布图</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">第 3 章</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">五类 × 三集合堆叠柱状图</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">网络结构示意图</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">（5.1 文字说明 + 5.2 参数量表）</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">ResNet18 主干 + 五类分类头</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">Loss / Accuracy 曲线</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">第 7 章</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">TensorBoard 截图，标注最佳 Epoch</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">测试指标表</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">第 7 章</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">Top-1、Macro P/R/F1、耗时</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">混淆矩阵</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">第 7 章</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">5×5，测试集计算</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">前端运行截图</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">第 8 章</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">真实服务截图，含结果与耗时</td>
+    </tr>
+  </tbody>
+</table>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">报告中还需单列「AI 工具使用说明」，写明使用了哪些工具、用于哪些环节（如代码调试、文档排版）、哪些部分由本人独立完成，并声明能解释与运行提交的全部代码。这一节不是形式要求，缺少会被按学术规范问题处理。</p>
+
+<h2 id="section-8-4" style="font-family:var(--ff-heading);font-size:var(--fs-h2);line-height:var(--lh-heading);color:var(--color-heading);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-block) 0 0.4em 0">8.4　演示视频脚本</h2>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">视频目标时长 7 分钟，全程屏幕录制加语音讲解，不用 PPT 代替演示。</p>
+
+<table style="width:100%;border-collapse:collapse;margin:0 0 var(--sp-block) 0">
+  <thead>
+    <tr>
+      <th style="width:20%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">时间段</th>
+      <th style="width:44%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">内容</th>
+      <th style="padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">要点</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">0:00–0:40</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">项目名称、选题、应用场景</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">说明五类花卉与识别用途</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">0:40–1:40</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">数据集来源、类别、样例</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">展示 manifest 与样例图</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">1:40–2:40</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">模型结构、训练流程、关键参数</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">展示 model.py 与训练命令</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">2:40–4:00</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">启动 TensorBoard，解释曲线与三组实验差异</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">必须现场打开，不得放截图</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">4:00–6:20</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">启动前端，双模式演示：先上传图片，再切到摄像头实时识别</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">用未参与训练的图片；实时模式演示多帧投票抑制跳变</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">6:20–7:10</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">测试结果、错误案例、改进方向</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">展示混淆矩阵</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">7:10–8:00</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">总结与不足</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">简短收束</td>
+    </tr>
+  </tbody>
+</table>
+
+<h1 id="section-9" style="font-family:var(--ff-heading);font-size:var(--fs-h1);line-height:var(--lh-heading);color:var(--color-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-section) 0 var(--sp-block) 0;padding-bottom:0.25em;border-bottom:var(--w-rule) solid var(--color-border)">9　实施计划</h1>
+
+<h2 id="section-9-1" style="font-family:var(--ff-heading);font-size:var(--fs-h2);line-height:var(--lh-heading);color:var(--color-heading);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-block) 0 0.4em 0">9.1　里程碑</h2>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">按三周推进，每周一个可验收的里程碑，避免把所有工作压到最后一周。</p>
+
+<table style="width:100%;border-collapse:collapse;margin:0 0 var(--sp-block) 0">
+  <thead>
+    <tr>
+      <th style="width:10%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">阶段</th>
+      <th style="width:12%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">时间</th>
+      <th style="width:32%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">主要任务</th>
+      <th style="width:24%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">交付物</th>
+      <th style="padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">完成判据</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-primary);font-weight:var(--fw-semi);text-align:left;text-indent:0">W1</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">第 1 周</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">数据获取、清洗、划分；搭建工程骨架；跑通 E1 基线</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">manifest、目录结构、E1 日志</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">TensorBoard 能看到 E1 曲线</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-primary);font-weight:var(--fw-semi);text-align:left;text-indent:0;background:var(--color-surface)">W2</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">第 2 周</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">完成 E2、E3 实验；评估与误差分析；前端与接口</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">三组日志、best_model.pth、可运行页面</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">页面能对真实图片返回结果</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-primary);font-weight:var(--fw-semi);text-align:left;text-indent:0">W3</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">第 3 周</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">报告撰写、README、视频录制、打包自查</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">.docx 报告、视频、压缩包、GitHub 链接</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">按第 11 章清单逐项打勾</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2 id="section-9-2" style="font-family:var(--ff-heading);font-size:var(--fs-h2);line-height:var(--lh-heading);color:var(--color-heading);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-block) 0 0.4em 0">9.2　任务分解</h2>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">W1 的关键是尽快让训练跑起来，哪怕指标很差。数据划分脚本必须先于模型代码完成，因为划分一旦变动，所有实验都要重跑。这一周允许 E1 只用 10 个 Epoch 做通链路验证，正式结果留到 W2 统一重跑。</p>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">W2 的核心风险是算力。ResNet18 在 224×224、2556 张训练样本的条件下，CPU 每轮约 4 分钟，12 轮约 50 分钟；若使用 GPU 环境，每轮可降到数秒级。方案建议 E2 与 E3 串行跑，跑完后立即用 evaluate.py 固化指标，避免边改代码边重跑导致日志混乱。</p>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">W3 的时间要留足，报告写作与视频录制通常比预估更慢。视频建议先写讲解稿再录，一次录完不剪辑，保证真实性；报告先写第 5 至 9 章（技术主体），再补第 1 至 4 章与最后的收尾章节。</p>
+
+<h1 id="section-10" style="font-family:var(--ff-heading);font-size:var(--fs-h1);line-height:var(--lh-heading);color:var(--color-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-section) 0 var(--sp-block) 0;padding-bottom:0.25em;border-bottom:var(--w-rule) solid var(--color-border)">10　风险与应对</h1>
+
+<table style="width:100%;border-collapse:collapse;margin:0 0 var(--sp-block) 0">
+  <thead>
+    <tr>
+      <th style="width:34%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">风险</th>
+      <th style="width:30%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">影响</th>
+      <th style="padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">应对措施</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">数据集许可不明确</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">报告授权说明被扣分</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">如实写明无明确许可证、仅课程使用；备选 Oxford Flowers 102</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">类别混淆导致指标偏低</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">Macro-F1 不达预期</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">增加难例样本、强化增强、必要时引入类别权重</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">过拟合（训练 99%、验证 80%）</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">泛化差，报告分析难写</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">Dropout、标签平滑、早停、冻结主干对照</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">CPU 训练时间超预期</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">实验轮次不足</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">降分辨率到 160 或减少轮次；申请 GPU 环境</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">前端结果被质疑写死</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">该项不得分</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">接口驱动渲染 + 替换权重测试 + 现场用新图</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">训练与部署预处理不一致</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">线上准确率骤降</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">共用 dataset.py 与 model_config.json</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">模型加载报 size mismatch</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">现场演示失败</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">加载时统一 num_classes 与 pretrained=False</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">TensorBoard 无曲线</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">扣 10–15 分</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">训练结束 writer.close()，检查 events 文件大小</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">压缩包路径含中文导致解压异常</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">判为未按时递交</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">提交前自行下载解压验证一次</td>
+    </tr>
+  </tbody>
+</table>
+
+<h1 id="section-11" style="font-family:var(--ff-heading);font-size:var(--fs-h1);line-height:var(--lh-heading);color:var(--color-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-section) 0 var(--sp-block) 0;padding-bottom:0.25em;border-bottom:var(--w-rule) solid var(--color-border)">11　验收自查清单</h1>
+
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">提交前按下表逐项确认，任何一项未打勾不得提交。</p>
+
+<table style="width:100%;border-collapse:collapse;margin:0 0 var(--sp-block) 0">
+  <thead>
+    <tr>
+      <th style="width:10%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">序号</th>
+      <th style="padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">自查项</th>
+      <th style="width:10%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:center;text-indent:0">确认</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-primary);text-align:left;text-indent:0">1</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">使用真实数据，来源与授权已注明</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:center;text-indent:0">□</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-primary);text-align:left;text-indent:0;background:var(--color-surface)">2</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">已上传 GitHub 并提供可访问链接，保留提交历史</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:center;text-indent:0;background:var(--color-surface)">□</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-primary);text-align:left;text-indent:0">3</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">数据已划分为训练、验证、测试三个独立集合</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:center;text-indent:0">□</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-primary);text-align:left;text-indent:0;background:var(--color-surface)">4</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">使用 PyTorch 完成训练与测试，代码可运行</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:center;text-indent:0;background:var(--color-surface)">□</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-primary);text-align:left;text-indent:0">5</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">best_model.pth 存在且能被前端加载</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:center;text-indent:0">□</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-primary);text-align:left;text-indent:0;background:var(--color-surface)">6</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">TensorBoard 可读取 runs/ 并显示 Loss 与 Accuracy</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:center;text-indent:0;background:var(--color-surface)">□</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-primary);text-align:left;text-indent:0">7</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">至少 3 组实验完成并有对比分析</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:center;text-indent:0">□</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-primary);text-align:left;text-indent:0;background:var(--color-surface)">8</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">前端可上传图片并实时调用模型</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:center;text-indent:0;background:var(--color-surface)">□</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-primary);text-align:left;text-indent:0">9</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">前端显示类别、置信度、Top-3 与耗时</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:center;text-indent:0">□</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-primary);text-align:left;text-indent:0;background:var(--color-surface)">10</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">报告为可正常打开的 .docx</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:center;text-indent:0;background:var(--color-surface)">□</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-primary);text-align:left;text-indent:0">11</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">报告含来源、授权、划分清单与至少 10 张样例</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:center;text-indent:0">□</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-primary);text-align:left;text-indent:0;background:var(--color-surface)">12</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">报告含模型结构、参数量、保存加载与推理说明</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:center;text-indent:0;background:var(--color-surface)">□</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-primary);text-align:left;text-indent:0">13</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">报告含 runs/ 目录结构、启动命令与 3 组实验说明</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:center;text-indent:0">□</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-primary);text-align:left;text-indent:0;background:var(--color-surface)">14</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">报告含 Loss、Accuracy 曲线截图与趋势分析</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:center;text-indent:0;background:var(--color-surface)">□</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-primary);text-align:left;text-indent:0">15</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">报告含指标表、混淆矩阵与错误案例分析</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:center;text-indent:0">□</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-primary);text-align:left;text-indent:0;background:var(--color-surface)">16</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">报告含从环境安装到前端启动的完整运行说明</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:center;text-indent:0;background:var(--color-surface)">□</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-primary);text-align:left;text-indent:0">17</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">视频现场展示 TensorBoard 与前端推理</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:center;text-indent:0">□</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-primary);text-align:left;text-indent:0;background:var(--color-surface)">18</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">压缩包命名与目录结构符合要求，可正常解压</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:center;text-indent:0;background:var(--color-surface)">□</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-primary);text-align:left;text-indent:0">19</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">前端提供图片 / 实时双模式切换，切换不丢状态</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:center;text-indent:0">□</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-table);color:var(--color-primary);text-align:left;text-indent:0;background:var(--color-surface)">20</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">摄像头连续识别 30 秒结果稳定，关闭后设备指示灯熄灭</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:center;text-indent:0;background:var(--color-surface)">□</td>
+    </tr>
+  </tbody>
+</table>
+
+<h1 id="section-12" style="font-family:var(--ff-heading);font-size:var(--fs-h1);line-height:var(--lh-heading);color:var(--color-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-section) 0 var(--sp-block) 0;padding-bottom:0.25em;border-bottom:var(--w-rule) solid var(--color-border)">12　参考资源</h1>
+
+<table style="width:100%;border-collapse:collapse;margin:0 0 var(--sp-block) 0">
+  <thead>
+    <tr>
+      <th style="width:36%;padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">资料</th>
+      <th style="padding:var(--sp-card);background:var(--color-primary);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-heading);font-size:var(--fs-table);color:var(--color-on-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0">说明</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">Flowers Recognition 数据集</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">Kaggle 公开五类花卉图像集</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">Oxford Flowers 102</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">备选数据集，类别更细、学术许可更清晰</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">PyTorch 官方文档</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">训练循环、模型保存与加载</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">torchvision 模型库</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">ResNet18 预训练权重与 transforms</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">TensorBoard 文档</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">SummaryWriter 与标量记录</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">FastAPI 文档</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">文件上传与接口定义</td>
+    </tr>
+    <tr>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">课程项目要求文档</td>
+      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">验收标准的唯一依据</td>
+    </tr>
+  </tbody>
+</table>
+
+</section>
+
+</body>
+</html>

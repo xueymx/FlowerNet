@@ -244,6 +244,7 @@ python src/predict.py dataset/samples/sample_01_daisy.jpg
 .
 ├─ README.md
 ├─ requirements.txt
+├─ Dockerfile            # 容器化（本机未装 Docker，未实测）
 ├─ source_repository.txt
 ├─ src/
 │  ├─ prepare_data.py    # 去重、分层划分、生成 manifest
@@ -254,16 +255,22 @@ python src/predict.py dataset/samples/sample_01_daisy.jpg
 │  ├─ predict.py         # 单张图片推理
 │  └─ app.py             # FastAPI 服务入口
 ├─ frontend/             # index.html / style.css / script.js
-├─ dataset/              # manifest、分布表、样例（图片本身不入库）
+├─ dataset/              # 清单、分布表、10 张样例、LICENSE（原始图片不入库）
 ├─ runs/                 # TensorBoard 日志（3 个实验目录）
-├─ models/               # best_model.pth、model_config.json
+├─ models/               # best_model.pth、两份对照权重、模型配置
 ├─ report/
-│  ├─ 花卉识别项目设计报告.html   # 报告源文件（转 docx 用）
 │  ├─ metrics/           # 三组实验的混淆矩阵、逐类指标、错误清单
-│  └─ figures/           # 报告插图 8 张
+│  ├─ figures/           # 报告插图 9 张
+│  └─ build/             # 文档与插图的生成脚本（改报告时用）
+├─ docs/                 # 两份 Word 的 HTML 源文件
 ├─ video/                # 演示视频与分镜脚本
+├─ 基于PyTorch的花卉图像识别与Web推理系统-项目方案.docx
 └─ 基于PyTorch的花卉图像识别与Web推理系统-项目设计报告.docx
 ```
+
+`docs/` 里是两份 Word 的 HTML 源文件，`report/build/` 是把源文件转成 docx 与
+重绘插图的脚本。要改报告内容时改 `docs/报告源文件.html`（或 `report/build/` 下的
+分章脚本后重新生成），再用 html-to-doc 转出 docx，不要直接编辑 docx。
 
 项目根目录下有两份 Word 文档：`-项目方案.docx` 是开工前的设计文档，`-项目设计报告.docx`
 是完成后的实测报告（14 章，含真实指标、混淆矩阵、误差案例与界面截图）。

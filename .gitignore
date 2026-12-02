@@ -8,19 +8,19 @@ __pycache__/
 .venv/
 venv/
 
-# 原始数据集（体积大，不入库；提交 manifest 与样例即可）
+# 原始数据集（体积大，不入库；提交清单、样例与 LICENSE）
 dataset/flowers/
 dataset/raw/
+dataset/_download/
 
 # 训练产物
 runs/
 models/*.pth
 models/*.pt
 
-# 临时与开发辅助（不属于交付内容）
-_dev/
-output/
+# 临时文件与日志
 *.log
+~$*
 
 # 编辑器 / 系统
 .vscode/
@@ -30,6 +30,3 @@ Thumbs.db
 
 # 项目内部工作记录（非交付内容）
 .workbuddy/
-
-# 数据下载临时目录
-dataset/_download/

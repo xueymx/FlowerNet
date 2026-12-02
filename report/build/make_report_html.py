@@ -2,7 +2,7 @@
 """生成《基于 PyTorch 的花卉图像识别与 Web 推理系统——项目设计报告》HTML。
 
 所有指标均取自 report/metrics/ 下的真实评估输出，图取自 report/figures/。
-输出：report/花卉识别项目设计报告.html
+输出：docs/报告源文件.html
 """
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 FIG = ROOT / "report" / "figures"
-OUT = ROOT / "report" / "花卉识别项目设计报告.html"
+OUT = ROOT / "docs" / "报告源文件.html"
 
 # ---------------------------------------------------------------- 样式常量
 BODY = ("font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);"
