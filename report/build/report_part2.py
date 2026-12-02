@@ -101,6 +101,7 @@ PART2 += h1(10, "部署与运行")
 
 PART2 += h2(10, 1, "目录结构")
 PART2 += code('''flowers/
+├─ 一键启动.bat           # 一键完成环境、依赖、数据、启动
 ├─ src/                  # 源码：数据、模型、训练、评估、推理、服务
 ├─ frontend/             # index.html / style.css / script.js
 ├─ models/               # best_model.pth、model_config.json
@@ -115,12 +116,21 @@ PART2 += p("runs/ 下的目录名即实验名，与报告中的称呼逐字对�
            "按课程允许的范围通过 README 中的下载方式获取，但来源说明、划分清单与样例图不得省略。")
 
 PART2 += h2(10, 2, "启动方式")
+PART2 += p("提供两种方式。评阅时建议用方式一，脚本会把环境和数据一次性准备好，不需要逐条敲命令。")
+PART2 += p("<strong>方式一：一键启动。</strong>双击根目录的 一键启动.bat，脚本依次完成六件事："
+           "① 校验 Python 版本（3.10 及以上，自动适配 python 与 py -3 两种入口）；"
+           "② 检查并复用 .venv，损坏则重建；③ 探测依赖，缺失时用阿里云 PyPI 镜像安装，"
+           "失败自动回退清华源；④ 检查数据集，缺失时从 ModelScope 国内镜像下载约 218 MB 并解压，"
+           "随后生成划分清单；⑤ 检查 models/best_model.pth，缺失时提示是否立即训练；"
+           "⑥ 启动服务并在 4 秒后自动打开浏览器。脚本同时支持 /setup、/data、/train、"
+           "/serve、/nobrowser 五个开关，可只做其中一步。")
+PART2 += p("<strong>方式二：手动命令。</strong>便于在 macOS、Linux 上运行或逐步排查问题。")
 PART2 += code('''# 1. 安装依赖（CPU 版即可）
 python -m venv .venv && .venv\\Scripts\\activate
-pip install -r requirements.txt
+pip install -r requirements.txt -i https://mirrors.aliyun.com/pypi/simple/
 
 # 2. 数据准备：去重 + 分层划分
-python src/prepare_data.py --data dataset --phash-threshold 5 --seed 42
+python src/prepare_data.py --raw dataset/flowers --out dataset --phash-threshold 5 --seed 42
 
 # 3. 训练（三组实验，顺序不限）
 python src/train.py --arch custom_cnn --image-size 128 --epochs 25 --lr 1e-3 \\
@@ -134,7 +144,7 @@ python src/train.py --arch resnet18 --epochs 12 --lr 3e-4 \\
 tensorboard --logdir runs
 
 # 5. 测试集评估
-python src/evaluate.py --checkpoint models/best_model.pth --out report/metrics/e3_finetune
+python src/evaluate.py --model models/best_model.pth --out report/metrics/e3_finetune
 
 # 6. 启动网页
 python src/app.py       # 浏览器访问 http://127.0.0.1:8000''')
@@ -200,7 +210,7 @@ PART2 += bullets([
 PART2 += h1(14, "提交材料清单")
 PART2 += table(
     ["提交项", "本项目对应材料", "状态"],
-    [["Word 报告", "本文件（15 章，9 图 18 表）", "已完成，需补填封面信息"],
+    [["Word 报告", "本文件（15 章，9 图 19 表）", "已完成，需补填封面信息"],
      ["源代码链接", "见 source_repository.txt", "需填入公开 Git 地址"],
      ["best_model.pth", "models/best_model.pth，44.8 MB", "已完成，可被服务加载"],
      ["runs/ 日志", "3 个实验目录，6 类标量", "已完成，TensorBoard 可读"],

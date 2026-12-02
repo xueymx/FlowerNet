@@ -23,9 +23,45 @@
 
 ---
 
-## 2. 环境安装
+## 2. 一键启动（推荐）
+
+Windows 下双击根目录的 `一键启动.bat`，脚本会按顺序完成全部准备工作并直接启动服务，
+不需要手动敲任何命令：
+
+1. 检查 Python 版本（要求 3.10+，自动尝试 `python` 与 `py -3` 两种入口）
+2. 检查 / 创建虚拟环境 `.venv`（已存在则复用，损坏则自动重建）
+3. 检查依赖，缺失时用**阿里云 PyPI 镜像**安装（失败自动回退清华源）
+4. 检查数据集，缺失时从 **ModelScope 国内镜像**自动下载解压（约 218 MB）
+   并生成划分清单
+5. 检查权重 `models/best_model.pth`，缺失时询问是否立即训练
+6. 启动 FastAPI 服务，4 秒后自动打开浏览器 `http://127.0.0.1:8000/`
+
+可用参数（`一键启动.bat /?` 查看帮助）：
+
+| 参数 | 作用 |
+|------|------|
+| 无参数 | 完整流程：环境 → 依赖 → 数据 → 权重 → 启动 |
+| `/setup` | 只准备 Python 环境与依赖，不启动服务 |
+| `/data` | 只下载数据集并生成划分清单 |
+| `/train` | 训练模型（CPU 约 50 分钟） |
+| `/serve` | 跳过环境检查，直接启动服务 |
+| `/nobrowser` | 启动后不自动打开浏览器（可与其它参数组合） |
+| `/?` | 显示帮助 |
+
+端口由脚本顶部的 `PORT` 变量控制（默认 8000），脚本会把它同时写入环境变量
+`FLOWER_PORT` 传给 `src/app.py`，因此两处不会对不上。
+
+> 首次运行需要联网，耗时主要花在下载 torch（约 200–300 MB）上；之后再次双击基本是秒开。
+> 未装 Python、无网络、端口被占用三种情况脚本都有明确提示，不会静默失败。
+
+---
+
+## 3. 环境安装
 
 要求 Python 3.10+（本项目在 3.13 上验证）。全程使用虚拟环境，避免污染全局环境。
+
+> 只想跑起来的话，第 3～5 节的手动步骤都可以跳过，直接用上一节的 `一键启动.bat`。
+> 下面保留手动方式，便于在 macOS / Linux 或需要逐步排查时使用。
 
 ```bash
 # 1) 创建并激活虚拟环境
@@ -57,11 +93,21 @@ python -c "import torch, torchvision, fastapi; print(torch.__version__, torchvis
 
 ---
 
-## 3. 数据获取
+## 4. 数据获取
 
-1. 打开 Kaggle 数据集页，登录后点击 **Download**（需同意条款），得到
-   `flowers-recognition.zip`。
-2. 解压到 `dataset/flowers/`，确保目录结构如下（`flowers/` 这一层可有可无）：
+数据来自 Kaggle [Flowers Recognition](https://www.kaggle.com/datasets/alxmamaev/flowers-recognition)，
+Kaggle 下载需要登录并同意条款，国内访问较慢。本项目在 ModelScope 上有一份同源镜像，
+`一键启动.bat` 默认就从这里取，也可手动下载：
+
+```bash
+curl -L -o flower_photos.tgz \
+  https://modelscope.cn/datasets/xlw362541268/flower_photos/resolve/master/flower_photos.tgz
+tar -xzf flower_photos.tgz -C dataset/_extract
+xcopy dataset\_extract\flower_photos\* dataset\flowers\ /E /I /Y
+```
+
+也可以在 Kaggle 页面登录后点 **Download** 拿到 `flowers-recognition.zip`，解压后
+确保目录结构如下（`flowers/` 这一层可有可无）：
 
 ```
 dataset/flowers/
@@ -72,7 +118,7 @@ dataset/flowers/
 └─ tulip/        # 984 张
 ```
 
-3. 生成划分清单（会自动做感知哈希去重）：
+拿到图片后生成划分清单（会自动做感知哈希去重）：
 
 ```bash
 python src/prepare_data.py --raw dataset/flowers
@@ -92,7 +138,7 @@ dataset/prepare_summary.json     # 去重与划分统计
 
 ---
 
-## 4. 训练
+## 5. 训练
 
 ```bash
 # 主实验：ResNet18 全量微调（推荐，也是 best_model.pth 的来源）
@@ -130,7 +176,7 @@ models/model_config.json           # 类别、尺寸、指标等元信息
 
 ---
 
-## 5. TensorBoard
+## 6. TensorBoard
 
 ```bash
 tensorboard --logdir runs
@@ -148,7 +194,7 @@ tensorboard --logdir runs
 
 ---
 
-## 6. 评估
+## 7. 评估
 
 ```bash
 python src/evaluate.py --split test
@@ -176,7 +222,10 @@ E3 的主要混淆是玫瑰与郁金香（互为 7 张与 8 张），原因与�
 
 ---
 
-## 7. 启动服务与前端
+## 8. 启动服务与前端
+
+最简单的方式是双击 `一键启动.bat`，它会检查完环境后自动打开浏览器。
+手动启动：
 
 ```bash
 python src/app.py
@@ -199,7 +248,7 @@ uvicorn app:app --app-dir src --host 127.0.0.1 --port 8000
 
 ---
 
-## 8. 接口说明
+## 9. 接口说明
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
@@ -238,11 +287,12 @@ python src/predict.py dataset/samples/sample_01_daisy.jpg
 
 ---
 
-## 9. 目录结构
+## 10. 目录结构
 
 ```
 .
 ├─ README.md
+├─ 一键启动.bat            # 一键环境 + 数据 + 启动（Windows）
 ├─ requirements.txt
 ├─ source_repository.txt
 ├─ src/
@@ -281,7 +331,7 @@ python src/predict.py dataset/samples/sample_01_daisy.jpg
 
 ---
 
-## 10. 已知问题与说明
+## 11. 已知问题与说明
 
 1. **数据集授权**：Kaggle 版本为社区整理的公开数据集，原始出处与再分发许可
    未在页面上明确声明。课程作业范围内使用无争议，若需对外发布建议改用
@@ -297,13 +347,16 @@ python src/predict.py dataset/samples/sample_01_daisy.jpg
 
 ---
 
-## 11. 复现实验的完整命令序列
+## 12. 复现实验的完整命令序列
+
+> 只想复现「能跑出 93.98%」这一结果，双击 `一键启动.bat` 即可，下面的命令是给
+> 需要重做三组对照实验或逐步排查的人用的。
 
 ```bash
 python -m venv .venv && .venv\Scripts\activate
-pip install -r requirements.txt
+pip install -r requirements.txt -i https://mirrors.aliyun.com/pypi/simple/
 
-# 数据（需先手动下载解压到 dataset/flowers）
+# 数据（一键启动.bat /data 会自动下载并生成清单）
 python src/prepare_data.py --raw dataset/flowers
 
 # 三组实验

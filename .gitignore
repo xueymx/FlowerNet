@@ -12,6 +12,7 @@ venv/
 dataset/flowers/
 dataset/raw/
 dataset/_download/
+dataset/_extract/
 
 # 训练产物
 runs/

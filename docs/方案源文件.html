@@ -617,6 +617,7 @@ h1, h2, h3 { string-set: none; }
     <td style="padding:var(--sp-card);background:var(--color-surface);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0">
       <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">班级_项目名称/</p>
       <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">├─ README.md</p>
+      <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">├─ 一键启动.bat</p>
       <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">├─ requirements.txt</p>
       <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">├─ source_repository.txt</p>
       <p style="font-family:var(--ff-mono);font-size:var(--fs-code);line-height:1.55;color:var(--color-text);text-align:left;text-indent:0;margin:0">├─ src/</p>
@@ -1093,7 +1094,7 @@ h1, h2, h3 { string-set: none; }
 
 <p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">源码托管在 GitHub，仓库公开可访问。要求保留真实的增量提交历史，按「数据准备 → 模型与训练 → 评估与可视化 → 服务与前端 → 文档」的顺序分阶段提交，不使用「一次导入全部代码」的方式，因为课程明确不接受只有最终版本的仓库。</p>
 
-<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">source_repository.txt 中填写三项：平台、项目地址、仓库可见性。README.md 与报告中的运行说明保持一致，包含项目简介、仓库链接、环境安装、数据获取、训练、评估、TensorBoard、前端启动、模型说明与已知问题九项。</p>
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">source_repository.txt 中填写三项：平台、项目地址、仓库可见性。README.md 与报告中的运行说明保持一致，包含项目简介、仓库链接、环境安装、数据获取、训练、评估、TensorBoard、前端启动、模型说明与已知问题九项。考虑到验收现场网络条件不确定，运行说明另配一个一键启动脚本：读取真实 Python 版本、自动建虚拟环境、用国内镜像装依赖、自动下载数据集并生成划分清单，最后启动服务，避免逐条手敲命令时出错。</p>
 
 <h2 id="section-8-2" style="font-family:var(--ff-heading);font-size:var(--fs-h2);line-height:var(--lh-heading);color:var(--color-heading);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-block) 0 0.4em 0">8.2　打包与命名</h2>
 
