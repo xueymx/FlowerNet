@@ -21,6 +21,7 @@ models/*.pt
 # 临时文件与日志
 *.log
 ~$*
+_dev/
 
 # 编辑器 / 系统
 .vscode/
