@@ -7,4 +7,4 @@
 2. 仓库需保留真实的分阶段提交记录（数据准备 → 模型与训练 → 评估与可视化 → 服务与前端 → 文档），
    不接受一次性导入全部代码。
 3. dataset/flowers/ 与 models/*.pth 已在 .gitignore 中排除，避免大文件入库；
-   best_model.pth 的获取方式见 README 第 4 节训练命令。
+   best_model.pth 的获取方式见 README 第 5 节训练命令（也可直接运行 一键启动.bat /train）。

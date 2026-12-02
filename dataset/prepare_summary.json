@@ -1,5 +1,6 @@
 {
   "raw_root": "D:\\code\\py\\flowers\\dataset\\flowers",
+  "raw_root_rel": "dataset/flowers",
   "total_scanned": 3670,
   "kept": 3652,
   "dropped_duplicates": 18,

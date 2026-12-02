@@ -3,6 +3,36 @@ chcp 65001 >nul 2>&1
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
 
+:: ============================================================
+::  ENCODING CONTRACT -- keep this block pure ASCII
+::    1. This file must stay UTF-8 *without BOM*, line endings CRLF.
+::    2. chcp 65001 runs on line 2, before any non-ASCII byte exists.
+::       cmd decodes a batch file line by line, so every Chinese line
+::       below is decoded as UTF-8 on any Windows locale -- zh-CN,
+::       en-US or otherwise. Never put Chinese above the chcp line.
+::    3. If this file is re-saved as ANSI/GBK or gets a BOM, the
+::       Chinese will turn into mojibake and line 1 will error out.
+::       .gitattributes pins *.bat to CRLF so git cannot break it.
+:: ============================================================
+
+:: 以下开始出现中文，此时代码页已经是 UTF-8
+:: 确认代码页真的切到 65001；失败时用纯 ASCII 报警，避免"乱码且看不懂原因"
+set "CONSOLE_CP="
+for /f "tokens=2 delims=:" %%a in ('chcp') do set "CONSOLE_CP=%%a"
+set "CONSOLE_CP=%CONSOLE_CP: =%"
+if not "%CONSOLE_CP%"=="65001" (
+  echo.
+  echo  ============================================================
+  echo   WARNING: console code page is [%CONSOLE_CP%], expected 65001.
+  echo   Chinese text below may look garbled. Two ways to fix:
+  echo     1. Run this file from Windows Terminal instead of conhost;
+  echo     2. Make sure this .bat is saved as UTF-8 WITHOUT BOM.
+  echo   Status tags are ASCII ^(OK / WARN / ERROR^), so you can still
+  echo   tell which step failed even if the text looks wrong.
+  echo  ============================================================
+  echo.
+)
+
 title 花卉图像识别系统 - 一键启动
 
 :: ============================================================
@@ -40,6 +70,7 @@ if /i "%~1"=="/train"     set "MODE=train"
 if /i "%~1"=="/serve"     set "MODE=serve"
 if /i "%~1"=="/nobrowser" set "OPEN_BROWSER=0"
 if /i "%~2"=="/nobrowser" set "OPEN_BROWSER=0"
+if /i "%~1"=="/check"     goto :only_check
 if /i "%~1"=="/?"         goto :help
 if /i "%~1"=="-h"         goto :help
 if /i "%~1"=="--help"     goto :help
@@ -106,7 +137,7 @@ for %%c in (python py) do (
   )
 )
 if not defined PYEXE (
-  echo   [X] 未找到 Python。请先安装 Python 3.10 或更高版本。
+  echo   [ERROR] 未找到 Python。请先安装 Python 3.10 或更高版本。
   echo       下载地址: https://www.python.org/downloads/
   echo       安装时请勾选 "Add Python to PATH"。
   exit /b 1
@@ -115,7 +146,7 @@ if not defined PYEXE (
 set "PYVER="
 for /f "tokens=2" %%v in ('%PYEXE% --version 2^>^&1') do set "PYVER=%%v"
 if not defined PYVER (
-  echo   [X] 无法读取 Python 版本 ^(%PYEXE% --version 无输出^)。
+  echo   [ERROR] 无法读取 Python 版本 ^(%PYEXE% --version 无输出^)。
   exit /b 1
 )
 for /f "tokens=1,2 delims=." %%a in ("!PYVER!") do (
@@ -123,11 +154,11 @@ for /f "tokens=1,2 delims=." %%a in ("!PYVER!") do (
   set "PYMIN=%%b"
 )
 if !PYMAJ! LSS %MIN_MAJ% (
-  echo   [X] Python 版本过低: !PYVER!，需要 %MIN_MAJ%.%MIN_MINOR% 或更高。
+  echo   [ERROR] Python 版本过低: !PYVER!，需要 %MIN_MAJ%.%MIN_MINOR% 或更高。
   exit /b 1
 )
 if !PYMAJ! EQU %MIN_MAJ% if !PYMIN! LSS %MIN_MINOR% (
-  echo   [X] Python 版本过低: !PYVER!，需要 %MIN_MAJ%.%MIN_MINOR% 或更高。
+  echo   [ERROR] Python 版本过低: !PYVER!，需要 %MIN_MAJ%.%MIN_MINOR% 或更高。
   exit /b 1
 )
 echo   [OK] Python !PYVER!  ^(%PYEXE%^)
@@ -143,7 +174,7 @@ if exist "%VENVPY%" (
     echo   [OK] 已存在虚拟环境 .venv  ^(Python !VENVVER!^)
     exit /b 0
   )
-  echo   [提示] 虚拟环境已损坏，正在重建...
+  echo   [WARN] 虚拟环境已损坏，正在重建...
   rmdir /s /q .venv >nul 2>&1
 )
 
@@ -154,11 +185,11 @@ if not defined PYEXE (
 echo   正在创建虚拟环境 .venv ...
 %PYEXE% -m venv .venv
 if errorlevel 1 (
-  echo   [X] 创建虚拟环境失败。请确认已安装 venv 模块并可以联网。
+  echo   [ERROR] 创建虚拟环境失败。请确认已安装 venv 模块并可以联网。
   exit /b 1
 )
 if not exist "%VENVPY%" (
-  echo   [X] 虚拟环境创建后未找到 %VENVPY%
+  echo   [ERROR] 虚拟环境创建后未找到 %VENVPY%
   exit /b 1
 )
 echo   [OK] 虚拟环境已创建
@@ -179,24 +210,24 @@ echo   镜像源: %PIP_MIRROR%
 echo.
 
 "%VENVPY%" -m pip install --upgrade pip -i %PIP_MIRROR% --trusted-host %PIP_HOST% --quiet
-if errorlevel 1 echo   [提示] pip 升级失败，继续安装依赖...
+if errorlevel 1 echo   [WARN] pip 升级失败，继续安装依赖...
 
 echo   正在安装，请勿关闭窗口...
 "%VENVPY%" -m pip install -r requirements.txt -i %PIP_MIRROR% --trusted-host %PIP_HOST% --retries 3 --timeout 60
 if errorlevel 1 (
   echo.
-  echo   [提示] 阿里云镜像失败，改用清华镜像重试...
+  echo   [WARN] 阿里云镜像失败，改用清华镜像重试...
   "%VENVPY%" -m pip install -r requirements.txt -i %PIP_FALLBACK% --trusted-host %PIP_FALLBACK_HOST% --retries 3 --timeout 60
 )
 if errorlevel 1 (
-  echo   [X] 依赖安装失败。请检查网络后手动执行:
+  echo   [ERROR] 依赖安装失败。请检查网络后手动执行:
   echo       %VENVPY% -m pip install -r requirements.txt -i %PIP_MIRROR%
   exit /b 1
 )
 
 "%VENVPY%" -c "import torch, torchvision, fastapi, uvicorn, PIL, numpy, sklearn, matplotlib, tensorboard, tqdm" >nul 2>&1
 if errorlevel 1 (
-  echo   [X] 依赖装完仍无法导入，请查看上方报错信息。
+  echo   [ERROR] 依赖装完仍无法导入，请查看上方报错信息。
   exit /b 1
 )
 set "TORCHVER="
@@ -229,19 +260,19 @@ set "TGZ=dataset\_extract\flower_photos.tgz"
 
 where curl >nul 2>&1
 if errorlevel 1 (
-  echo   [提示] 未找到 curl，改用 PowerShell 下载...
+  echo   [WARN] 未找到 curl，改用 PowerShell 下载...
   powershell -NoProfile -Command "$ProgressPreference='SilentlyContinue'; Invoke-WebRequest -Uri '%DATA_URL%' -OutFile '%TGZ%' -UseBasicParsing"
 ) else (
   curl -L --retry 3 --retry-delay 2 -C - --connect-timeout 20 -o "%TGZ%" "%DATA_URL%"
 )
 if errorlevel 1 (
   echo.
-  echo   [X] 数据集下载失败。可手动下载后解压到 dataset\flowers\ :
+  echo   [ERROR] 数据集下载失败。可手动下载后解压到 dataset\flowers\ :
   echo       %DATA_URL%
   exit /b 1
 )
 if not exist "%TGZ%" (
-  echo   [X] 下载未生成文件: %TGZ%
+  echo   [ERROR] 下载未生成文件: %TGZ%
   exit /b 1
 )
 
@@ -249,7 +280,7 @@ echo.
 echo   正在解压...
 tar -xzf "%TGZ%" -C "dataset\_extract"
 if errorlevel 1 (
-  echo   [X] 解压失败。请确认系统自带 tar（Windows 10 1803 及以上）。
+  echo   [ERROR] 解压失败。请确认系统自带 tar（Windows 10 1803 及以上）。
   exit /b 1
 )
 
@@ -266,7 +297,7 @@ if exist "dataset\_extract\flower_photos\daisy" (
 )
 
 if not exist "dataset\flowers\daisy" (
-  echo   [X] 解压后未找到类别目录，请检查压缩包内部结构。
+  echo   [ERROR] 解压后未找到类别目录，请检查压缩包内部结构。
   exit /b 1
 )
 
@@ -282,7 +313,7 @@ if exist "dataset\dataset_manifest.csv" (
 echo   正在生成划分清单（感知哈希去重，约 1-3 分钟）...
 "%VENVPY%" src\prepare_data.py --raw dataset\flowers --out dataset --phash-threshold 5 --seed 42
 if errorlevel 1 (
-  echo   [X] 生成划分清单失败。
+  echo   [ERROR] 生成划分清单失败。
   exit /b 1
 )
 echo   [OK] 划分清单已生成
@@ -296,7 +327,7 @@ if exist "models\best_model.pth" (
   echo   [OK] 已找到 best_model.pth  ^(!MSIZE_MB! MB^)
   exit /b 0
 )
-echo   [提示] 未找到 models\best_model.pth
+echo   [WARN] 未找到 models\best_model.pth
 exit /b 1
 
 
@@ -311,7 +342,7 @@ echo ============================================================
 echo.
 "%VENVPY%" src\train.py --arch resnet18 --epochs 12 --lr 3e-4 --run-name resnet18_finetune_lr3e-4 --out models\best_model.pth
 if errorlevel 1 (
-  echo   [X] 训练失败。
+  echo   [ERROR] 训练失败。
   exit /b 1
 )
 echo.
@@ -321,18 +352,18 @@ exit /b 0
 
 :launch
 if not exist "%VENVPY%" (
-  echo   [X] 虚拟环境不存在，请先运行: 一键启动.bat /setup
+  echo   [ERROR] 虚拟环境不存在，请先运行: 一键启动.bat /setup
   exit /b 1
 )
 if not exist "src\app.py" (
-  echo   [X] 未找到 src\app.py，请确认脚本位于项目根目录。
+  echo   [ERROR] 未找到 src\app.py，请确认脚本位于项目根目录。
   exit /b 1
 )
 
 netstat -ano | findstr ":%PORT% " | findstr LISTENING >nul 2>&1
 if not errorlevel 1 (
   echo.
-  echo   [提示] 端口 %PORT% 已被占用，可能已有服务在运行。
+  echo   [WARN] 端口 %PORT% 已被占用，可能已有服务在运行。
   echo          查看: http://127.0.0.1:%PORT%
   echo.
   choice /c YN /n /m "  仍要用该端口继续启动吗？(Y/N) "
@@ -352,7 +383,7 @@ if "%OPEN_BROWSER%"=="1" start "" /min cmd /c "timeout /t 4 /nobreak >nul & star
 "%VENVPY%" src\app.py
 if errorlevel 1 (
   echo.
-  echo   [X] 服务异常退出，请查看上方错误信息。
+  echo   [ERROR] 服务异常退出，请查看上方错误信息。
   exit /b 1
 )
 exit /b 0
@@ -361,6 +392,42 @@ exit /b 0
 :: ============================================================
 ::  单任务模式
 :: ============================================================
+:only_check
+echo.
+echo   [CHECK] 以下为只读诊断，不修改任何文件
+echo   ------------------------------------------------------------
+echo   控制台代码页   : %CONSOLE_CP%   ^(应为 65001，否则中文可能乱码^)
+echo   脚本所在目录   : %~dp0
+call :check_python
+if exist "%VENVPY%" (
+  echo   虚拟环境       : 已存在
+) else (
+  echo   虚拟环境       : 未创建
+)
+if exist "dataset\flowers\daisy" (
+  echo   数据集         : 已就位
+) else (
+  echo   数据集         : 未下载
+)
+if exist "dataset\dataset_manifest.csv" (
+  echo   划分清单       : 已生成
+) else (
+  echo   划分清单       : 未生成
+)
+if exist "models\best_model.pth" (
+  echo   模型权重       : 已就位
+) else (
+  echo   模型权重       : 缺失
+)
+netstat -ano | findstr ":%PORT% " | findstr LISTENING >nul 2>&1
+if errorlevel 1 (echo   端口 %PORT%       : 空闲) else (echo   端口 %PORT%       : 已被占用)
+where curl >nul 2>&1
+if errorlevel 1 (echo   curl           : 缺失，下载将改用 PowerShell) else (echo   curl           : 可用)
+where tar >nul 2>&1
+if errorlevel 1 (echo   tar            : 缺失，无法解压 tgz) else (echo   tar            : 可用)
+echo   ------------------------------------------------------------
+goto :done
+
 :only_setup
 call :step 1 2 "检查 Python 环境"
 call :check_python
@@ -439,12 +506,16 @@ echo   /setup        只准备 Python 环境与依赖，不启动
 echo   /data         只下载数据集并生成划分清单
 echo   /train        训练模型（CPU 约 50 分钟）
 echo   /serve        跳过环境检查，直接启动服务
+echo   /check        只做只读诊断，逐项报告环境状态（排障用）
 echo   /nobrowser    启动后不自动打开浏览器（可与其它选项组合）
 echo   /?            显示本帮助
 echo.
 echo 环境变量: FLOWER_PORT 控制端口（默认 %PORT%）
 echo 依赖镜像: 阿里云 PyPI，失败自动切换清华源
 echo 数据镜像: ModelScope（国内直连，无需手动下载）
+echo.
+echo 中文显示: 本文件须为 UTF-8（无 BOM）。若出现乱码，请用
+echo           Windows Terminal 运行，或确认文件未被另存为 ANSI。
 echo.
 pause >nul
 exit /b 0

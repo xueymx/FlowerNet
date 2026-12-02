@@ -166,7 +166,15 @@ def main(argv: list[str] | None = None) -> int:
     image_root = resolve_image_root(data_root, args.images)
     image_size = args.image_size or (128 if args.arch == "custom_cnn" else IMAGE_SIZE)
 
-    config_path = args.config or (Path(args.out).parent / "model_config.json")
+    # 默认配置文件名跟着 --out 走：best_model.pth 对应部署用的 model_config.json，
+    # 其余实验对应同名 json。否则跑 E1/E2 时会把部署配置覆盖成 cnn/128，
+    # 服务端按 128 做预处理却加载 224 的权重，指标会莫名其妙地掉一大截。
+    out_path = Path(args.out)
+    if out_path.name == "best_model.pth":
+        default_config = out_path.parent / "model_config.json"
+    else:
+        default_config = out_path.with_suffix(".json")
+    config_path = args.config or default_config
     run_name = args.run_name or f"{args.arch}_{'frozen' if args.freeze else 'finetune'}_lr{args.lr:g}"
     run_dir = args.run_dir / run_name
     run_dir.mkdir(parents=True, exist_ok=True)

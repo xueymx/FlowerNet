@@ -217,16 +217,21 @@ def copy_samples(root: Path, splits: dict[str, list[dict]], out_dir: Path, count
     pool = splits["train"][:]
     rng.shuffle(pool)
     picked: list[dict] = []
+    picked_paths: set[str] = set()
     seen: Counter = Counter()
     for item in pool:  # 先保证五类各一张
         if seen[item["label"]] == 0 and len(picked) < len(CLASSES):
             picked.append(item)
+            picked_paths.add(item["relpath"])
             seen[item["label"]] += 1
     for item in pool:
         if len(picked) >= count:
             break
-        if item not in picked:
+        # 用 relpath 判重：item 字典里含 numpy 数组，直接 in 比较会触发
+        # "truth value of an array is ambiguous"
+        if item["relpath"] not in picked_paths:
             picked.append(item)
+            picked_paths.add(item["relpath"])
     for index, item in enumerate(picked[:count], start=1):
         target = out_dir / f"sample_{index:02d}_{item['label']}{Path(item['relpath']).suffix.lower()}"
         shutil.copy2(item["abspath"], target)
@@ -274,8 +279,15 @@ def main(argv: list[str] | None = None) -> int:
     write_manifest(args.out / "dataset_manifest.csv", splits)
     write_distribution(args.out / "class_distribution.csv", splits)
     copy_samples(raw_root, splits, args.out / "samples", count=10)
+    # raw_root 绝对路径换机器就失效，因此同时记一份相对项目根目录的写法，
+    # 由 dataset.resolve_image_root 优先使用（见该函数的说明）。
+    try:
+        raw_rel: str | None = raw_root.resolve().relative_to(Path.cwd().resolve()).as_posix()
+    except ValueError:
+        raw_rel = None
     summary = {
         "raw_root": str(raw_root.resolve()),
+        "raw_root_rel": raw_rel,
         "total_scanned": len(items),
         "kept": len(kept),
         "dropped_duplicates": len(dropped),

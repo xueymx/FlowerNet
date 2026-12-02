@@ -4,7 +4,7 @@
 以及在答辩现场演示「同一个模型、同一套预处理」时对照结果。
 
 用法：
-    python src/predict.py dataset/samples/sample_01_daisy.jpg
+    python src/predict.py dataset/samples/sample_05_daisy.jpg
     python src/predict.py 某张图.jpg --topk 3
 """
 
@@ -78,7 +78,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[error] 图片不存在：{args.image}")
         return 2
 
-    model, meta = load_model(args.model, device=args.device)
+    try:
+        model, meta = load_model(args.model, device=args.device)
+    except FileNotFoundError:
+        print(f"[error] 找不到模型权重 {args.model}，请先训练或用 --model 指定")
+        return 2
     result = predict_image(model, meta, args.image, device=args.device, topk=args.topk)
 
     print(f"图片      : {args.image}")

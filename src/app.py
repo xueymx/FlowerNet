@@ -63,7 +63,7 @@ async def lifespan(app: FastAPI):
     if not MODEL_PATH.exists():
         raise RuntimeError(
             f"模型文件不存在：{MODEL_PATH}\n"
-            "请先训练：python src/train.py --arch resnet18 --epochs 20\n"
+            "请先训练：python src/train.py --arch resnet18 --epochs 12\n"
             "或用环境变量 FLOWER_MODEL 指定其它权重路径。"
         )
 

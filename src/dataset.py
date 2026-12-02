@@ -160,12 +160,13 @@ def resolve_image_root(data_dir: str | Path, images: str | Path | None = None) -
     """定位图片根目录。
 
     manifest 里的 relpath 是相对「原始图片根目录」的（如 daisy/xxx.jpg），
-    而不是相对 dataset/ 本身。这里按三级顺序解析，避免换机器或换目录后
+    而不是相对 dataset/ 本身。这里按四级顺序解析，避免换机器或换目录后
     出现 FileNotFoundError：
 
         1. 显式传入的 --images
-        2. dataset/prepare_summary.json 里记录的 raw_root
-        3. dataset/flowers（默认约定）
+        2. prepare_summary.json 里的 raw_root_rel（相对项目根目录，跨机器可用）
+        3. prepare_summary.json 里的 raw_root（本机绝对路径，换机器通常失效）
+        4. dataset/flowers（默认约定）
     """
     if images is not None:
         root = Path(images)
@@ -180,6 +181,13 @@ def resolve_image_root(data_dir: str | Path, images: str | Path | None = None) -
             import json
 
             summary = json.loads(summary_path.read_text(encoding="utf-8"))
+            # 相对路径优先：它跟着项目目录走，换机器、换盘符都不会失效
+            for anchor in (data_dir.parent, Path.cwd()):
+                recorded_rel = summary.get("raw_root_rel")
+                if recorded_rel:
+                    candidate = (anchor / recorded_rel).resolve()
+                    if candidate.is_dir():
+                        return candidate
             recorded = summary.get("raw_root")
             if recorded:
                 candidate = Path(recorded)

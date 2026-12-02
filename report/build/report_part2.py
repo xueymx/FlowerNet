@@ -122,8 +122,13 @@ PART2 += p("<strong>方式一：一键启动。</strong>双击根目录的 一�
            "② 检查并复用 .venv，损坏则重建；③ 探测依赖，缺失时用阿里云 PyPI 镜像安装，"
            "失败自动回退清华源；④ 检查数据集，缺失时从 ModelScope 国内镜像下载约 218 MB 并解压，"
            "随后生成划分清单；⑤ 检查 models/best_model.pth，缺失时提示是否立即训练；"
-           "⑥ 启动服务并在 4 秒后自动打开浏览器。脚本同时支持 /setup、/data、/train、"
-           "/serve、/nobrowser 五个开关，可只做其中一步。")
+           "⑥ 启动服务并在 4 秒后自动打开浏览器。脚本另提供 /setup、/data、/train、"
+           "/serve、/check、/nobrowser 六个开关，可只执行其中一步或用 /check 做只读排障。")
+PART2 += p("脚本刻意规避了批处理在异机运行时的两个老问题：一是编码——文件保存为 UTF-8 无 BOM，"
+           "切换代码页的命令在第 2 行执行，脚本里第一个非 ASCII 字节出现在第 18 行，"
+           "因此中文在任何区域设置的 Windows 10/11 上都按 UTF-8 解码，不会乱码；"
+           "二是提示可读性——状态标记统一用 ASCII 的 OK/WARN/ERROR，"
+           "即使中文显示异常也能定位失败环节，同时脚本会自检代码页并在不符时给出 ASCII 警告。")
 PART2 += p("<strong>方式二：手动命令。</strong>便于在 macOS、Linux 上运行或逐步排查问题。")
 PART2 += code('''# 1. 安装依赖（CPU 版即可）
 python -m venv .venv && .venv\\Scripts\\activate
