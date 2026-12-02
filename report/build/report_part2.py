@@ -109,7 +109,6 @@ PART2 += code('''flowers/
 ├─ report/               # metrics/（评估产物）、figures/（插图）、build/（文档构建脚本）
 ├─ video/                # 演示视频与分镜脚本
 ├─ requirements.txt
-├─ Dockerfile
 └─ README.md''')
 PART2 += p("runs/ 下的目录名即实验名，与报告中的称呼逐字对应，评阅教师打开 TensorBoard 后可以直接"
            "找到相同曲线。dataset/ 只提交清单、分布表与 10 张样例图，原始 3670 张图片约 200 MB，"
@@ -142,26 +141,6 @@ python src/app.py       # 浏览器访问 http://127.0.0.1:8000''')
 PART2 += note("复现注意两点：三组实验的随机种子必须一致（默认 42），否则划分不同；评估脚本的图片根目录"
               "来自 dataset/prepare_summary.json，换机器后其中的绝对路径会失效，此时用 --images 参数"
               "指定图片目录，或直接依赖其三级回退逻辑（参数 > summary > 默认 &lt;data&gt;/flowers）。")
-
-PART2 += h2(10, 3, "容器化说明")
-PART2 += p("项目提供了 Dockerfile，把依赖、源码、前端与 best_model.pth 打进同一镜像，使用 CPU 版 "
-           "PyTorch 以避免不必要的 CUDA 依赖。需要说明的是，本机未安装 Docker，镜像构建与容器运行"
-           "未做实测，该文件按标准写法提供，供有 Docker 环境的机器使用。")
-PART2 += code('''FROM python:3.11-slim
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
-WORKDIR /app
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-COPY src/ ./src/
-COPY frontend/ ./frontend/
-COPY models/ ./models/
-ENV FLOWER_HOST=0.0.0.0 FLOWER_PORT=8000
-EXPOSE 8000
-HEALTHCHECK --interval=30s --timeout=5s --retries=3 \\
-  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"
-CMD ["python", "src/app.py"]''', "Dockerfile：模型缺失时容器会直接退出，日志中说明原因")
-PART2 += p("容器内路径与代码中的默认路径一致（models/best_model.pth、frontend/），因此不需要额外传参。"
-           "若挂载外部模型目录，需同步设置 FLOWER_MODEL 环境变量指向检查点路径。")
 
 # ============================================================ 11 局限与改进
 PART2 += h1(11, "局限与改进")

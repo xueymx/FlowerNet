@@ -244,7 +244,6 @@ python src/predict.py dataset/samples/sample_01_daisy.jpg
 .
 ├─ README.md
 ├─ requirements.txt
-├─ Dockerfile            # 容器化（本机未装 Docker，未实测）
 ├─ source_repository.txt
 ├─ src/
 │  ├─ prepare_data.py    # 去重、分层划分、生成 manifest

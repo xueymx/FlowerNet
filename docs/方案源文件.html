@@ -379,7 +379,7 @@ h1, h2, h3 { string-set: none; }
 
 <p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">可复现性要求固定随机种子（torch、numpy、random 统一设为 42），并在报告中记录 PyTorch、torchvision、Python 的具体版本与所有超参数；训练、评估、推理三处的预处理必须来自同一份配置，防止出现训练用 224×224、部署用 128×128 的尺寸错配。</p>
 
-<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">可用性要求模型在服务启动时加载一次并常驻内存，加载失败直接拒绝启动并写入日志，不允许服务在「模型缺失」状态下对外提供接口。性能目标为 CPU 单图端到端耗时不超过 500 毫秒（含网络传输），容器健康检查 10 秒内返回。安全性要求对上传文件做类型与大小双校验、文件名随机化、临时文件及时清理、日志不记录原始文件名。</p>
+<p style="font-family:var(--ff-body);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text);text-align:justify;text-indent:2em;margin:0 0 var(--sp-paragraph) 0">可用性要求模型在服务启动时加载一次并常驻内存，加载失败直接拒绝启动并写入日志，不允许服务在「模型缺失」状态下对外提供接口。性能目标为 CPU 单图端到端耗时不超过 500 毫秒（含网络传输），服务健康检查 10 秒内返回。安全性要求对上传文件做类型与大小双校验、文件名随机化、临时文件及时清理、日志不记录原始文件名。</p>
 
 <h1 id="section-3" style="font-family:var(--ff-heading);font-size:var(--fs-h1);line-height:var(--lh-heading);color:var(--color-primary);font-weight:var(--fw-bold);text-align:left;text-indent:0;margin:var(--sp-section) 0 var(--sp-block) 0;padding-bottom:0.25em;border-bottom:var(--w-rule) solid var(--color-border)">3　数据集方案</h1>
 
@@ -602,11 +602,7 @@ h1, h2, h3 { string-set: none; }
       <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">TensorBoard</td>
       <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0;background:var(--color-surface)">课程要求，Loss 与 Accuracy 曲线为标准证据</td>
     </tr>
-    <tr>
-      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">部署（可选）</td>
-      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">Docker</td>
-      <td style="padding:var(--sp-card);border:var(--w-rule) solid var(--color-border);font-family:var(--ff-body);font-size:var(--fs-table);color:var(--color-text);text-align:left;text-indent:0">固化依赖，非硬性要求，作为加分项</td>
-    </tr>
+    
   </tbody>
 </table>
 
