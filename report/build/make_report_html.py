@@ -102,97 +102,21 @@ def note(text: str) -> str:
 
 # ---------------------------------------------------------------- 章节数据
 CHAPTERS = [
-    (1, "项目概述", [
-        ("选题背景与动机", None),
-        ("项目目标", None),
-        ("主要工作与交付物", None),
-        ("报告结构", None),
-    ]),
-    (2, "需求分析与验收对齐", [
-        ("课程硬性要求逐条落实", None),
-        ("功能需求", None),
-        ("非功能需求", None),
-        ("方案与实现的差异说明", None),
-    ]),
-    (3, "数据集构建", [
-        ("数据来源与授权", None),
-        ("规模核算", None),
-        ("感知哈希去重", None),
-        ("分层划分", None),
-        ("分布统计与数据质量", None),
-    ]),
-    (4, "系统架构与技术选型", [
-        ("总体架构", None),
-        ("技术栈", None),
-        ("工程目录结构", None),
-        ("关键设计决策", None),
-    ]),
-    (5, "模型设计", [
-        ("基线模型：自定义四层 CNN", None),
-        ("主线模型：ResNet18 迁移学习", None),
-        ("分类头改造与参数量", None),
-        ("权重保存格式", None),
-    ]),
-    (6, "训练实现", [
-        ("数据增强与预处理", None),
-        ("超参数配置", None),
-        ("按验证集 Macro-F1 选模", None),
-        ("冻结主干的 BatchNorm 处理", None),
-        ("CPU 训练性能优化", None),
-        ("TensorBoard 记录", None),
-    ]),
-    (7, "实验结果", [
-        ("实验矩阵", None),
-        ("训练过程曲线", None),
-        ("测试集指标对比", None),
-        ("结果分析", None),
-    ]),
-    (8, "逐类指标与混淆矩阵", [
-        ("逐类精确率、召回率与 F1", None),
-        ("混淆矩阵", None),
-        ("主要混淆对分析", None),
-        ("类别难度排序", None),
-    ]),
-    (9, "误差分析", [
-        ("正确案例", None),
-        ("错误案例", None),
-        ("五类错误成因", None),
-        ("高置信度错误的风险", None),
-        ("改进方向", None),
-    ]),
-    (10, "Web 服务实现", [
-        ("服务结构", None),
-        ("接口清单", None),
-        ("推理流程与线程池", None),
-        ("输入校验与错误码", None),
-    ]),
-    (11, "前端实现", [
-        ("页面结构", None),
-        ("双模式切换", None),
-        ("图片识别流程", None),
-        ("实时识别：多帧投票与自适应节流", None),
-        ("真实性保障机制", None),
-        ("视觉设计", None),
-    ]),
-    (12, "系统测试与性能", [
-        ("测试环境", None),
-        ("接口测试", None),
-        ("端到端测试", None),
-        ("性能实测", None),
-    ]),
-    (13, "工程问题与解决记录", [
-        ("图片根目录解析错误", None),
-        ("混淆矩阵中文乱码", None),
-        ("冻结主干时 BatchNorm 统计量被污染", None),
-        ("训练速度诊断", None),
-        ("依赖安装与镜像选择", None),
-    ]),
-    (14, "总结与展望", [
-        ("完成情况", None),
-        ("技术收获", None),
-        ("不足", None),
-        ("后续改进", None),
-    ]),
+    (1, "项目概述", ["项目背景", "建设目标", "用户场景"]),
+    (2, "需求分析与系统设计", ["功能需求", "非功能要求"]),
+    (3, "真实数据集证明", ["数据来源与授权", "规模核算与划分", "数据样例与清洗记录"]),
+    (4, "数据预处理与实验设计", ["预处理流程", "实验矩阵", "超参数与选模"]),
+    (5, "模型设计", ["模型结构", "参数量与分类头", "模型文件清单"]),
+    (6, "TensorBoard 日志", ["日志目录与实验对应", "启动与查看"]),
+    (7, "训练结果与误差分析", ["Loss 与准确率曲线", "测试结果", "混淆矩阵与错误案例"]),
+    (8, "前端页面与接口设计", ["页面功能", "接口设计", "摄像头实时识别"]),
+    (9, "系统测试", ["功能与异常测试", "端到端测试", "性能实测"]),
+    (10, "部署与运行", ["目录结构", "启动方式", "容器化说明"]),
+    (11, "局限与改进", ["局限", "改进方向"]),
+    (12, "结论", []),
+    (13, "参考资料", []),
+    (14, "提交材料清单", []),
+    (15, "AI 工具使用说明", []),
 ]
 
 
@@ -314,13 +238,18 @@ tr { page-break-inside: avoid; }
            '<ol class="toc-list" style="font-family:var(--ff-body);font-size:var(--fs-toc);'
            'line-height:var(--lh-toc);color:var(--color-text);text-align:left;text-indent:0">']
     for num, title, subs in CHAPTERS:
-        toc.append(f'  <li style="margin:0.25em 0"><a href="#section-{num}" '
-                   f'style="color:var(--color-text);text-decoration:none;font-weight:var(--fw-semi)">'
-                   f'{num}　{title}</a><ol>')
-        for i, (sub, _) in enumerate(subs, start=1):
-            toc.append(f'      <li><a href="#section-{num}-{i}" style="color:var(--color-muted);'
-                       f'text-decoration:none">{num}.{i}　{sub}</a></li>')
-        toc.append("    </ol></li>")
+        if subs:
+            toc.append(f'  <li style="margin:0.25em 0"><a href="#section-{num}" '
+                       f'style="color:var(--color-text);text-decoration:none;font-weight:var(--fw-semi)">'
+                       f'{num}　{title}</a><ol>')
+            for i, sub in enumerate(subs, start=1):
+                toc.append(f'      <li><a href="#section-{num}-{i}" style="color:var(--color-muted);'
+                           f'text-decoration:none">{num}.{i}　{sub}</a></li>')
+            toc.append("    </ol></li>")
+        else:
+            toc.append(f'  <li style="margin:0.25em 0"><a href="#section-{num}" '
+                       f'style="color:var(--color-text);text-decoration:none;font-weight:var(--fw-semi)">'
+                       f'{num}　{title}</a></li>')
     toc.append("  <li style=\"margin:0.25em 0\"><a href=\"#appendix\" "
                "style=\"color:var(--color-text);text-decoration:none;font-weight:var(--fw-semi)\">附录</a>"
                "<ol>"

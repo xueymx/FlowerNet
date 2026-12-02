@@ -1,0 +1,11 @@
+dataset/_download/
+dataset/flowers/
+.venv/
+_dev/
+runs/
+__pycache__/
+*.pyc
+.git/
+report/
+video/
+*.docx
