@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 import random
 import sys
 import time
@@ -156,7 +157,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--config", type=Path, default=None, help="元信息输出路径，缺省与权重同目录")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--device", default="auto")
-    parser.add_argument("--num-workers", type=int, default=0)
+    parser.add_argument("--num-workers", type=int, default=0, help="Windows 上多进程 IPC 开销大，实测 0 最快")
+    parser.add_argument("--threads", type=int, default=0, help="CPU 线程数，0 表示按模型自动选择")
     args = parser.parse_args(argv)
 
     data_root = args.data
@@ -172,6 +174,14 @@ def main(argv: list[str] | None = None) -> int:
     set_seed(args.seed)
     device = pick_device(args.device)
 
+    # 线程数按模型区分，来自实测而非拍脑袋：
+    # 小卷积网络（自定义 CNN）张量小、并行度高，16 线程比 8 线程快 48%；
+    # ResNet18 在 8 线程时最优，线程再多会因同步开销反而变慢。
+    threads = args.threads or (16 if args.arch == "custom_cnn" else 8)
+    threads = min(threads, os.cpu_count() or threads)
+    if device.type == "cpu":
+        torch.set_num_threads(threads)
+
     rows = read_manifest(manifest_path)
     train_samples = collect_samples(rows, "train")
     val_samples = collect_samples(rows, "val")
@@ -184,7 +194,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"实验        : {run_name}")
     print(f"数据清单    : {manifest_path}  {split_counts(rows)}")
     print(f"图片根目录  : {image_root}")
-    print(f"模型 / 设备 : {args.arch} / {device}")
+    print(f"模型 / 设备 : {args.arch} / {device}（{torch.get_num_threads()} 线程）")
     print(f"输入尺寸    : {image_size}  batch={args.batch_size}  epochs={args.epochs}")
     print(f"优化器      : AdamW lr={args.lr} wd={args.weight_decay} + CosineAnnealingLR")
     print(f"选模判据    : 验证集 Macro-F1")

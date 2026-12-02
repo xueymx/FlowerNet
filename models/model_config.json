@@ -1,0 +1,50 @@
+{
+  "arch": "resnet18",
+  "model_name": "ResNet18（ImageNet 预训练，微调）",
+  "model_version": "resnet18-v1",
+  "classes": [
+    "daisy",
+    "dandelion",
+    "rose",
+    "sunflower",
+    "tulip"
+  ],
+  "classes_zh": {
+    "daisy": "雏菊",
+    "dandelion": "蒲公英",
+    "rose": "玫瑰",
+    "sunflower": "向日葵",
+    "tulip": "郁金香"
+  },
+  "image_size": 224,
+  "num_classes": 5,
+  "normalize": {
+    "mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "std": [
+      0.229,
+      0.224,
+      0.225
+    ]
+  },
+  "metrics": {
+    "val_loss": 0.349208,
+    "val_acc": 0.959854,
+    "val_f1_macro": 0.959444
+  },
+  "trained_at": "2026-12-02T12:34:10",
+  "run_name": "resnet18_finetune_lr3e-4",
+  "epochs_planned": 12,
+  "best_epoch": 10,
+  "lr": 0.0003,
+  "batch_size": 32,
+  "freeze_backbone": false,
+  "seed": 42,
+  "train_size": 2556,
+  "val_size": 548,
+  "test_size": 548,
+  "params": 11179077
+}

@@ -1,0 +1,20 @@
+{
+  "raw_root": "D:\\code\\py\\flowers\\dataset\\flowers",
+  "total_scanned": 3670,
+  "kept": 3652,
+  "dropped_duplicates": 18,
+  "phash_threshold": 5,
+  "seed": 42,
+  "splits": {
+    "train": 2556,
+    "val": 548,
+    "test": 548
+  },
+  "classes": [
+    "daisy",
+    "dandelion",
+    "rose",
+    "sunflower",
+    "tulip"
+  ]
+}

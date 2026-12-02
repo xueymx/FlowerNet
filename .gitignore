@@ -30,3 +30,6 @@ Thumbs.db
 
 # 项目内部工作记录（非交付内容）
 .workbuddy/
+
+# 数据下载临时目录
+dataset/_download/

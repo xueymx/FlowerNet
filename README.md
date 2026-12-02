@@ -96,10 +96,10 @@ dataset/prepare_summary.json     # 去重与划分统计
 
 ```bash
 # 主实验：ResNet18 全量微调（推荐，也是 best_model.pth 的来源）
-python src/train.py --arch resnet18 --epochs 20 --lr 3e-4 --run-name resnet18_finetune_lr3e-4
+python src/train.py --arch resnet18 --epochs 12 --lr 3e-4 --run-name resnet18_finetune_lr3e-4
 
 # 对照实验 E2：冻结主干，只训练分类头
-python src/train.py --arch resnet18 --freeze --epochs 20 --lr 1e-3 --run-name resnet18_frozen_lr1e-3
+python src/train.py --arch resnet18 --freeze --epochs 12 --lr 1e-3 --run-name resnet18_frozen_lr1e-3
 
 # 对照实验 E1：自定义四层 CNN，从零训练（输入 128）
 python src/train.py --arch custom_cnn --image-size 128 --epochs 25 --lr 1e-3 --run-name baseline_cnn_lr1e-3
@@ -112,7 +112,7 @@ python src/train.py --arch custom_cnn --image-size 128 --epochs 25 --lr 1e-3 --r
 | 优化器 | AdamW | weight_decay 1e-4 |
 | 学习率 | 3e-4（微调）/ 1e-3（冻结、CNN） | 配合 CosineAnnealingLR |
 | batch size | 32 | |
-| epoch | 20 | CNN 对照组 25 |
+| epoch | 12（按验证集 Macro-F1 选模，实际取第 10 轮） | CNN 对照组 25 |
 | label smoothing | 0.05 | 缓解过拟合与过度自信 |
 | 随机种子 | 42 | torch / numpy / random 统一 |
 
@@ -163,6 +163,16 @@ confusion_matrix_test.png   # 混淆矩阵热力图（中文标签，可直接�
 errors_test.csv             # 全部错分样本，含真实类、预测类与置信度
 metrics_test.json           # 汇总指标
 ```
+
+本机实测结果（测试集 548 张，seed=42）：
+
+| 实验 | 模型 / 策略 | 准确率 | Macro-F1 | 错误数 |
+|------|------------|--------|----------|--------|
+| E1 | 自定义四层 CNN，128px，25 轮 | 80.29% | 0.7970 | 108 |
+| E2 | ResNet18 冻结主干，12 轮 | 88.50% | 0.8818 | 63 |
+| E3 | ResNet18 全量微调，12 轮 | 93.98% | 0.9385 | 33 |
+
+E3 的主要混淆是玫瑰与郁金香（互为 7 张与 8 张），原因与案例分析见项目设计报告第 8、9 章。
 
 ---
 
@@ -245,10 +255,19 @@ python src/predict.py dataset/samples/sample_01_daisy.jpg
 │  └─ app.py             # FastAPI 服务入口
 ├─ frontend/             # index.html / style.css / script.js
 ├─ dataset/              # manifest、分布表、样例（图片本身不入库）
-├─ runs/                 # TensorBoard 日志
+├─ runs/                 # TensorBoard 日志（3 个实验目录）
 ├─ models/               # best_model.pth、model_config.json
-└─ report/               # 评估图表与项目设计报告
+├─ report/
+│  ├─ 花卉识别项目设计报告.html   # 报告源文件（转 docx 用）
+│  ├─ metrics/           # 三组实验的混淆矩阵、逐类指标、错误清单
+│  └─ figures/           # 报告插图 8 张
+├─ video/                # 演示视频与分镜脚本
+└─ 基于PyTorch的花卉图像识别与Web推理系统-项目设计报告.docx
 ```
+
+项目根目录下有两份 Word 文档：`-项目方案.docx` 是开工前的设计文档，`-项目设计报告.docx`
+是完成后的实测报告（14 章，含真实指标、混淆矩阵、误差案例与界面截图）。
+报告里的每个数字都能用第 11 节的命令复现。
 
 `dataset.py` 与 `model.py` 被训练、评估、推理三处共同引用。这两个文件如果把
 预处理或网络定义各自复制一份到别的脚本里，迟早会出现「训练用 224、部署用 128」
@@ -283,8 +302,8 @@ python src/prepare_data.py --raw dataset/flowers
 
 # 三组实验
 python src/train.py --arch custom_cnn --image-size 128 --epochs 25 --lr 1e-3 --run-name baseline_cnn_lr1e-3
-python src/train.py --arch resnet18 --freeze --epochs 20 --lr 1e-3 --run-name resnet18_frozen_lr1e-3
-python src/train.py --arch resnet18 --epochs 20 --lr 3e-4 --run-name resnet18_finetune_lr3e-4
+python src/train.py --arch resnet18 --freeze --epochs 12 --lr 1e-3 --run-name resnet18_frozen_lr1e-3
+python src/train.py --arch resnet18 --epochs 12 --lr 3e-4 --run-name resnet18_finetune_lr3e-4
 
 # 评估与可视化
 python src/evaluate.py --split test
