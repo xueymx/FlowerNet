@@ -1,4 +1,4 @@
-# 基于 PyTorch 的花卉图像识别与 Web 推理系统
+# FlowerNet —— 基于 PyTorch 的花卉图像识别与 Web 推理系统
 
 五类花卉（雏菊 / 蒲公英 / 玫瑰 / 向日葵 / 郁金香）图像分类，使用 ResNet18
 迁移学习训练，FastAPI 提供推理服务，原生 HTML/CSS/JS 前端支持**图片识别**与
@@ -11,10 +11,10 @@
 | 项目 | 说明 |
 |------|------|
 | 任务类型 | 单标签图像分类（5 类） |
-| 数据集 | Kaggle [Flowers Recognition](https://www.kaggle.com/datasets/alxmamaev/flowers-recognition)，4317 张真实照片 |
+| 数据集 | Kaggle [Flowers Recognition](https://www.kaggle.com/datasets/alxmamaev/flowers-recognition)，扫描 3670 张、去重后 3652 张 |
 | 模型 | ResNet18（ImageNet 预训练，全量微调），11.18 M 参数 |
 | 输入尺寸 | 3 × 224 × 224 |
-| 训练设备 | CPU 可跑通（3022 张训练集约 2–4 分钟/epoch，20 epoch 约 1 小时） |
+| 训练设备 | CPU 可跑通（2556 张训练集约 2–4 分钟/epoch，12 epoch 约 30–50 分钟） |
 | 服务 | FastAPI + Uvicorn，默认 `127.0.0.1:8000` |
 | 前端 | 原生 HTML/CSS/JS，无构建步骤，离线可用 |
 
@@ -45,12 +45,13 @@ Windows 下双击根目录的 `一键启动.bat`，脚本会按顺序完成全�
 | `/data` | 只下载数据集并生成划分清单 |
 | `/train` | 训练模型（CPU 约 50 分钟） |
 | `/serve` | 跳过环境检查，直接启动服务 |
+| `/board` | 启动 TensorBoard 查看训练曲线（默认 6006 端口，环境变量 `BOARD_PORT` 可改） |
 | `/check` | 只读诊断：逐项打印代码页、Python、虚拟环境、数据集、权重、端口状态 |
 | `/nobrowser` | 启动后不自动打开浏览器（可与其它参数组合） |
 | `/?` | 显示帮助 |
 
-端口由脚本顶部的 `PORT` 变量控制（默认 8000），脚本会把它同时写入环境变量
-`FLOWER_PORT` 传给 `src/app.py`，因此两处不会对不上。
+端口优先读取环境变量 `FLOWER_PORT`，其次是 `PORT`；两者都未设置时使用 8000。
+脚本把最终端口写回 `FLOWER_PORT` 传给 `src/app.py`，因此两处不会对不上。
 
 > 首次运行需要联网，耗时主要花在下载 torch（约 200–300 MB）上；之后再次双击基本是秒开。
 > 未装 Python、无网络、端口被占用三种情况脚本都有明确提示，不会静默失败。
@@ -118,27 +119,33 @@ python -c "import torch, torchvision, fastapi; print(torch.__version__, torchvis
 
 ## 4. 数据获取
 
-数据来自 Kaggle [Flowers Recognition](https://www.kaggle.com/datasets/alxmamaev/flowers-recognition)，
-Kaggle 下载需要登录并同意条款，国内访问较慢。本项目在 ModelScope 上有一份同源镜像，
-`一键启动.bat` 默认就从这里取，也可手动下载：
+本项目实际使用 TensorFlow `flower_photos` 打包版（扫描 3670 张），Kaggle 页面上的
+4317 张是多次合并后的社区总量，两者不能混用同一份划分清单。ModelScope 镜像用于国内下载；
+`一键启动.bat` 会在解压前检查 tar 成员路径，解压后用 Git 中的 `sha256` 清单逐图验证内容：
 
-```bash
-curl -L -o flower_photos.tgz \
+```powershell
+curl -L -o flower_photos.tgz `
   https://modelscope.cn/datasets/xlw362541268/flower_photos/resolve/master/flower_photos.tgz
+.venv\Scripts\python.exe src\verify_archive.py flower_photos.tgz
 tar -xzf flower_photos.tgz -C dataset/_extract
 xcopy dataset\_extract\flower_photos\* dataset\flowers\ /E /I /Y
+.venv\Scripts\python.exe src\prepare_data.py --raw dataset\flowers --out dataset
+.venv\Scripts\python.exe src\verify_data.py --data dataset --deep
 ```
+
+发布自动化时还可以先设置 `DATA_SHA256`，让 `一键启动.bat` 在解压前校验整个 tgz。
+即使省略该环境变量，后续逐图 SHA-256 校验也会拒绝与 Git 清单不一致的图片。
 
 也可以在 Kaggle 页面登录后点 **Download** 拿到 `flowers-recognition.zip`，解压后
 确保目录结构如下（`flowers/` 这一层可有可无）：
 
 ```
 dataset/flowers/
-├─ daisy/        # 764 张
-├─ dandelion/    # 1052 张
-├─ rose/         # 784 张
-├─ sunflower/    # 733 张
-└─ tulip/        # 984 张
+├─ daisy/        # 633 张
+├─ dandelion/    # 898 张
+├─ rose/         # 641 张
+├─ sunflower/    # 699 张
+└─ tulip/        # 799 张
 ```
 
 拿到图片后生成划分清单（会自动做感知哈希去重）：
@@ -150,10 +157,16 @@ python src/prepare_data.py --raw dataset/flowers
 输出：
 
 ```
-dataset/dataset_manifest.csv     # relpath, label, split, phash, width, height
+dataset/dataset_manifest.csv     # relpath, label, split, phash, sha256, width, height
 dataset/class_distribution.csv   # 类别 × 集合 的分布表
 dataset/samples/                 # 10 张样例图
 dataset/prepare_summary.json     # 去重与划分统计
+
+生成后执行完整性校验；`--deep` 会重新计算全部图片 pHash：
+
+```bash
+python src/verify_data.py --data dataset --deep
+```
 ```
 
 脚本会把「同一张图或它的近似副本」全部收进同一个集合，防止训练集与测试集
@@ -164,14 +177,14 @@ dataset/prepare_summary.json     # 去重与划分统计
 ## 5. 训练
 
 ```bash
-# 主实验：ResNet18 全量微调（推荐，也是 best_model.pth 的来源）
-python src/train.py --arch resnet18 --epochs 12 --lr 3e-4 --run-name resnet18_finetune_lr3e-4
+# E1：自定义四层 CNN，从零训练（输入 128）
+python src/train.py --arch custom_cnn --image-size 128 --epochs 25 --lr 1e-3 --run-name baseline_cnn_lr1e-3 --out models/exp_custom_cnn.pth
 
-# 对照实验 E2：冻结主干，只训练分类头
-python src/train.py --arch resnet18 --freeze --epochs 12 --lr 1e-3 --run-name resnet18_frozen_lr1e-3
+# E2：冻结主干，只训练分类头
+python src/train.py --arch resnet18 --freeze --epochs 12 --lr 1e-3 --run-name resnet18_frozen_lr1e-3 --out models/exp_resnet18_frozen.pth
 
-# 对照实验 E1：自定义四层 CNN，从零训练（输入 128）
-python src/train.py --arch custom_cnn --image-size 128 --epochs 25 --lr 1e-3 --run-name baseline_cnn_lr1e-3
+# E3：ResNet18 全量微调，作为部署模型
+python src/train.py --arch resnet18 --epochs 12 --lr 3e-4 --run-name resnet18_finetune_lr3e-4 --out models/best_model.pth
 ```
 
 关键超参数（`src/train.py` 中存在默认值，无需每次输入）：
@@ -191,18 +204,28 @@ dandelion 这类大类别带偏；Macro-F1 对每类等权，小类别掉分时�
 训练产物：
 
 ```
-runs/resnet18_finetune_lr3e-4/     # TensorBoard 事件文件
+runs/<run-name>/                   # 每组实验的 TensorBoard 事件文件
     history.csv / history.json     # 逐 epoch 指标
-models/best_model.pth              # 验证集 F1 最高的权重
-models/model_config.json           # 类别、尺寸、指标等元信息
+models/exp_custom_cnn.pth          # E1 权重与同名 JSON 配置
+models/exp_resnet18_frozen.pth     # E2 权重与同名 JSON 配置
+models/best_model.pth              # E3 部署权重
+models/model_config.json           # 与 best_model.pth 严格对应的类别、尺寸与指标配置
 ```
 
 ---
 
 ## 6. TensorBoard
 
+训练时日志已经写进 `runs/`，在项目目录运行：
+
 ```bash
-tensorboard --logdir runs
+一键启动.bat /board
+```
+
+或手动启动（`.venv` 未激活时 `tensorboard` 不在 PATH 上，要用完整路径）：
+
+```bash
+.venv\Scripts\python -m tensorboard.main --logdir runs
 ```
 
 浏览器打开 `http://localhost:6006`。可以查看：
@@ -215,17 +238,24 @@ tensorboard --logdir runs
 
 三组实验会在同一个界面里按颜色区分，直接横向对比收敛速度与最终高度。
 
+> 换端口用 `set BOARD_PORT=6007` 后再运行 `/board`。
+> 用同一个 `--run-name` 重训会在同目录追加事件文件，曲线会叠在一起；
+> 要干净重跑先删掉对应的 `runs/<run-name>/`。
+
 ---
 
 ## 7. 评估
 
 ```bash
-python src/evaluate.py --split test
+python src/evaluate.py --model models/exp_custom_cnn.pth --split test --out report/metrics/e1_cnn
+python src/evaluate.py --model models/exp_resnet18_frozen.pth --split test --out report/metrics/e2_frozen
+python src/evaluate.py --model models/best_model.pth --split test --out report/metrics/e3_finetune
 ```
 
-输出到 `report/metrics/`：
+每个目录输出：
 
 ```
+predictions_test.csv        # 全部逐样本真实标签、预测标签与置信度
 per_class_test.csv          # 逐类 precision / recall / f1 / support
 confusion_matrix_test.csv   # 混淆矩阵数据
 confusion_matrix_test.png   # 混淆矩阵热力图（中文标签，可直接放报告）
@@ -317,9 +347,11 @@ python src/predict.py dataset/samples/sample_05_daisy.jpg
 ├─ README.md
 ├─ 一键启动.bat            # 一键环境 + 数据 + 启动（Windows）
 ├─ requirements.txt
+├─ requirements.lock.txt   # 锁定版本，复现用
 ├─ source_repository.txt
 ├─ src/
 │  ├─ prepare_data.py    # 去重、分层划分、生成 manifest
+│  ├─ verify_data.py     # 清单与图片文件的全量校验
 │  ├─ dataset.py         # Dataset 与 transforms（训练/评估/推理共用）
 │  ├─ model.py           # 网络结构、权重保存与加载
 │  ├─ train.py           # 训练主程序，写 TensorBoard
@@ -328,25 +360,19 @@ python src/predict.py dataset/samples/sample_05_daisy.jpg
 │  └─ app.py             # FastAPI 服务入口
 ├─ frontend/             # index.html / style.css / script.js
 ├─ dataset/              # 清单、分布表、10 张样例、LICENSE（原始图片不入库）
-├─ runs/                 # TensorBoard 日志（3 个实验目录）
-├─ models/               # best_model.pth、两份对照权重、模型配置
-├─ report/
-│  ├─ metrics/           # 三组实验的混淆矩阵、逐类指标、错误清单
-│  ├─ figures/           # 报告插图 9 张
-│  └─ build/             # 文档与插图的生成脚本（改报告时用）
-├─ docs/                 # 两份 Word 的 HTML 源文件
-├─ video/                # 演示视频与分镜脚本
-├─ 基于PyTorch的花卉图像识别与Web推理系统-项目方案.docx
-└─ 基于PyTorch的花卉图像识别与Web推理系统-项目设计报告.docx
+├─ runs/                 # 三组实验的 TensorBoard 历史（history.csv/json）
+├─ models/               # 模型配置 JSON（权重文件不入库，随压缩包提交）
+├─ tests/                # 自动化回归：数据完整性、模型契约、安全读取
+├─ docs/                 # 项目方案与项目设计报告（.docx）
+└─ video/                # 演示视频
 ```
 
-`docs/` 里是两份 Word 的 HTML 源文件，`report/build/` 是把源文件转成 docx 与
-重绘插图的脚本。要改报告内容时改 `docs/报告源文件.html`（或 `report/build/` 下的
-分章脚本后重新生成），再用 html-to-doc 转出 docx，不要直接编辑 docx。
+`docs/` 下是两份 Word 文档：`FlowerNet-项目方案.docx` 是开工前的设计文档，
+`FlowerNet-项目设计报告.docx` 是完成后的实测报告（15 章，含真实指标、混淆矩阵、误差案例
+与界面截图）。报告里的每个数字都能用第 12 节的命令跑出来。
 
-项目根目录下有两份 Word 文档：`-项目方案.docx` 是开工前的设计文档，`-项目设计报告.docx`
-是完成后的实测报告（15 章，含真实指标、混淆矩阵、误差案例与界面截图）。
-报告里的每个数字都能用第 12 节的命令复现。
+权重文件与原始图片不随仓库分发：`models/*.pth` 由第 12 节的训练命令生成（或从压缩包
+获取），`dataset/flowers/` 按第 4 节的方式下载。仓库只装代码、清单与运行所需的最小资源。
 
 `dataset.py` 与 `model.py` 被训练、评估、推理三处共同引用。这两个文件如果把
 预处理或网络定义各自复制一份到别的脚本里，迟早会出现「训练用 224、部署用 128」
@@ -372,25 +398,39 @@ python src/predict.py dataset/samples/sample_05_daisy.jpg
 
 ## 12. 复现实验的完整命令序列
 
-> 只想复现「能跑出 93.98%」这一结果，双击 `一键启动.bat` 即可，下面的命令是给
-> 需要重做三组对照实验或逐步排查的人用的。
+> 只想复现“能跑出 93.98%”这一结果，双击 `一键启动.bat` 即可。下面的命令会分别生成
+> 三组实验的权重、指标与报告产物，不会让 E1/E2 覆盖部署模型。
 
 ```bash
-python -m venv .venv && .venv\Scripts\activate
-pip install -r requirements.txt -i https://mirrors.aliyun.com/pypi/simple/
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.lock.txt
 
-# 数据（一键启动.bat /data 会自动下载并生成清单）
-python src/prepare_data.py --raw dataset/flowers
+# 数据：生成清单并做全量 pHash 完整性校验
+.venv\Scripts\python.exe src\prepare_data.py --raw dataset\flowers
+.venv\Scripts\python.exe src\verify_data.py --data dataset --deep
 
-# 三组实验
-python src/train.py --arch custom_cnn --image-size 128 --epochs 25 --lr 1e-3 --run-name baseline_cnn_lr1e-3
-python src/train.py --arch resnet18 --freeze --epochs 12 --lr 1e-3 --run-name resnet18_frozen_lr1e-3
-python src/train.py --arch resnet18 --epochs 12 --lr 3e-4 --run-name resnet18_finetune_lr3e-4
+# 三组实验：每组使用独立的 checkpoint 与配置
+.venv\Scripts\python.exe src\train.py --arch custom_cnn --image-size 128 --epochs 25 --lr 1e-3 --run-name baseline_cnn_lr1e-3 --out models\exp_custom_cnn.pth
+.venv\Scripts\python.exe src\train.py --arch resnet18 --freeze --epochs 12 --lr 1e-3 --run-name resnet18_frozen_lr1e-3 --out models\exp_resnet18_frozen.pth
+.venv\Scripts\python.exe src\train.py --arch resnet18 --epochs 12 --lr 3e-4 --run-name resnet18_finetune_lr3e-4 --out models\best_model.pth
 
-# 评估与可视化
-python src/evaluate.py --split test
-tensorboard --logdir runs
+# 三组评估：逐样本预测会写入 predictions_test.csv
+.venv\Scripts\python.exe src\evaluate.py --model models\exp_custom_cnn.pth --split test --out report\metrics\e1_cnn
+.venv\Scripts\python.exe src\evaluate.py --model models\exp_resnet18_frozen.pth --split test --out report\metrics\e2_frozen
+.venv\Scripts\python.exe src\evaluate.py --model models\best_model.pth --split test --out report\metrics\e3_finetune
+
+# 自动化回归
+.venv\Scripts\python.exe -m unittest discover -s tests -v
 
 # 启动服务
-python src/app.py
+.venv\Scripts\python.exe src\app.py
+```
+
+部署外部模型时可强制校验 SHA-256：
+
+```powershell
+$env:FLOWER_MODEL = "D:\models\best_model.pth"
+$env:FLOWER_CONFIG = "D:\models\model_config.json"
+$env:FLOWER_MODEL_SHA256 = "<发布清单中的 64 位 SHA-256>"
+.venv\Scripts\python.exe src\app.py
 ```

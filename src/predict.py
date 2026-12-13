@@ -23,6 +23,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from dataset import CLASSES, CLASSES_ZH, build_transforms  # noqa: E402
 from model import load_model  # noqa: E402
 
+LOW_CONFIDENCE = 0.60
+
 
 def predict_image(
     model: torch.nn.Module,
@@ -31,7 +33,7 @@ def predict_image(
     device: str = "cpu",
     topk: int = 3,
 ) -> dict:
-    """返回与 /predict 接口同构的结果字典。"""
+    """Return the same semantic result contract as POST /predict."""
     image_size = int(meta.get("image_size", 224))
     classes = meta.get("classes", list(CLASSES))
     classes_zh = meta.get("classes_zh", CLASSES_ZH)
@@ -46,14 +48,22 @@ def predict_image(
         probs = torch.softmax(model(tensor), dim=1)[0]
     latency_ms = (time.perf_counter() - started) * 1000
 
+    probabilities = [
+        {
+            "class": name,
+            "label_zh": classes_zh.get(name, name),
+            "score": round(float(score), 6),
+        }
+        for name, score in zip(classes, probs.tolist())
+    ]
     top_prob, top_idx = probs.topk(min(topk, len(classes)))
     top3 = [
         {
-            "class": classes[i],
-            "label_zh": classes_zh.get(classes[i], classes[i]),
-            "score": round(float(p), 6),
+            "class": classes[index],
+            "label_zh": classes_zh.get(classes[index], classes[index]),
+            "score": round(float(score), 6),
         }
-        for p, i in zip(top_prob.tolist(), top_idx.tolist())
+        for score, index in zip(top_prob.tolist(), top_idx.tolist())
     ]
     best = top3[0]
     return {
@@ -61,8 +71,12 @@ def predict_image(
         "label_zh": best["label_zh"],
         "confidence": best["score"],
         "top3": top3,
+        "probabilities": probabilities,
+        "low_confidence": best["score"] < LOW_CONFIDENCE,
         "latency_ms": round(latency_ms, 2),
         "model_version": meta.get("model_version", "unknown"),
+        "model_name": meta.get("model_name", "ResNet18"),
+        "image_size": image_size,
     }
 
 

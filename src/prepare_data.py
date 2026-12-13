@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import random
 import shutil
@@ -33,6 +34,13 @@ SEED = 42
 # --------------------------------------------------------------------------- #
 # 感知哈希
 # --------------------------------------------------------------------------- #
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
 def _dct_matrix(size: int) -> np.ndarray:
     """DCT-II 变换矩阵，用于可分离的二维 DCT。"""
     k = np.arange(size).reshape(-1, 1)
@@ -124,6 +132,7 @@ def scan_images(root: Path) -> list[dict]:
             except Exception as exc:  # noqa: BLE001 - 单张坏图不应中断整体流程
                 print(f"[skip] 无法读取 {path.name}: {exc}")
                 continue
+            digest = _sha256_file(path)
             items.append(
                 {
                     "relpath": path.relative_to(root).as_posix(),
@@ -133,6 +142,7 @@ def scan_images(root: Path) -> list[dict]:
                     "height": height,
                     "bits": bits,
                     "hash": f"{int(''.join('1' if b else '0' for b in bits), 2):016x}",
+                    "sha256": digest,
                 }
             )
     return items
@@ -171,7 +181,7 @@ def write_manifest(path: Path, splits: dict[str, list[dict]]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.writer(handle)
-        writer.writerow(["relpath", "label", "label_zh", "split", "phash", "width", "height"])
+        writer.writerow(["relpath", "label", "label_zh", "split", "phash", "sha256", "width", "height"])
         for split_name in ("train", "val", "test"):
             for item in splits[split_name]:
                 writer.writerow(
@@ -181,6 +191,7 @@ def write_manifest(path: Path, splits: dict[str, list[dict]]) -> None:
                         CLASSES_ZH[item["label"]],
                         split_name,
                         item["hash"],
+                        item["sha256"],
                         item["width"],
                         item["height"],
                     ]

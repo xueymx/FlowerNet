@@ -47,6 +47,7 @@ from model import (  # noqa: E402
     build_model,
     count_parameters,
     default_meta,
+    read_meta,
     save_checkpoint,
     write_model_config,
 )
@@ -320,26 +321,8 @@ def main(argv: list[str] | None = None) -> int:
     save_history_csv(run_dir / "history.csv", history)
     (run_dir / "history.json").write_text(json.dumps(history, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    # 用最优点重新载入再写一次 config，确保 json 与权重严格对应
-    final_meta = default_meta(
-        arch=args.arch,
-        image_size=image_size,
-        metrics=best_metrics,
-        extra={
-            "trained_at": datetime.now().isoformat(timespec="seconds"),
-            "run_name": run_name,
-            "epochs_planned": args.epochs,
-            "best_epoch": best_epoch,
-            "lr": args.lr,
-            "batch_size": args.batch_size,
-            "freeze_backbone": bool(args.freeze),
-            "seed": args.seed,
-            "train_size": len(train_samples),
-            "val_size": len(val_samples),
-            "test_size": len(test_samples),
-            "params": total_params,
-        },
-    )
+    # 直接读取最优点 checkpoint 的 meta，确保 json 与权重严格对应。
+    final_meta = read_meta(args.out)
     write_model_config(config_path, final_meta)
 
     print("\n" + "=" * 72)

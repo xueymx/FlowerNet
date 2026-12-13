@@ -1,11 +1,6 @@
-"""模型结构定义，训练与推理共用同一份网络与元信息读写逻辑。
-
-改动这里会同时影响训练、评估、部署三处，因此类别数、输入尺寸等
-关键常量都从 dataset.py 与 model_config.json 读取，不在本文件里重复写死。
-"""
-
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -16,8 +11,16 @@ from torchvision.models import ResNet18_Weights, resnet18
 
 from dataset import CLASSES, CLASSES_ZH, IMAGE_SIZE
 
-# 版本号随结构变化，前端读它来判断「模型是否被换过」
 MODEL_VERSIONS = {"resnet18": "resnet18-v1", "custom_cnn": "cnn-v1"}
+CRITICAL_META_FIELDS = (
+    "arch",
+    "model_version",
+    "classes",
+    "classes_zh",
+    "image_size",
+    "num_classes",
+    "normalize",
+)
 
 
 def build_resnet18(
@@ -25,11 +28,7 @@ def build_resnet18(
     pretrained: bool = True,
     freeze_backbone: bool = False,
 ) -> nn.Module:
-    """ImageNet 预训练 ResNet18，替换分类头为 num_classes 类。
-
-    freeze_backbone=True 时冻结除 fc 外的全部参数，对应实验矩阵中的 E2，
-    用来量化「预训练特征 + 线性探针」与「全量微调」之间的差距。
-    """
+    """Build ResNet18 with an ImageNet backbone and a five-class head."""
     weights = ResNet18_Weights.IMAGENET1K_V1 if pretrained else None
     model = resnet18(weights=weights)
     in_features = model.fc.in_features
@@ -42,11 +41,7 @@ def build_resnet18(
 
 
 class BaselineCNN(nn.Module):
-    """E1 对照实验用的四层卷积网络，输入 128×128。
-
-    存在的意义不是拿高分，而是提供一个「从零训练」的参照系：
-    如果它和迁移学习差距不明显，说明任务本身太简单或数据有泄漏。
-    """
+    """Small comparison model used by the from-scratch baseline."""
 
     def __init__(self, num_classes: int = len(CLASSES)) -> None:
         super().__init__()
@@ -85,7 +80,6 @@ def build_model(
     pretrained: bool = True,
     freeze_backbone: bool = False,
 ) -> nn.Module:
-    """按名字构造模型，train.py 与 app.py 走同一个入口。"""
     arch = arch.lower()
     if arch == "resnet18":
         return build_resnet18(num_classes, pretrained=pretrained, freeze_backbone=freeze_backbone)
@@ -101,16 +95,71 @@ def count_parameters(model: nn.Module, trainable_only: bool = False) -> int:
     return sum(p.numel() for p in params)
 
 
-def save_checkpoint(
-    path: str | Path,
-    model: nn.Module,
-    meta: dict[str, Any],
-) -> None:
-    """保存权重与元信息。
+def sha256_file(path: str | Path) -> str:
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
-    元信息与权重存在同一个文件里，推理端就不需要额外猜测类别顺序，
-    也就不会出现「模型学会了但标签对错位」这种最难查的错误。
-    """
+
+def _validate_meta(meta: dict[str, Any]) -> None:
+    classes = meta.get("classes", list(CLASSES))
+    if not isinstance(classes, list) or not classes or not all(isinstance(item, str) for item in classes):
+        raise ValueError("checkpoint meta.classes 必须是非空字符串列表")
+    if len(set(classes)) != len(classes):
+        raise ValueError("checkpoint meta.classes 存在重复类别")
+    num_classes = meta.get("num_classes", len(classes))
+    if num_classes != len(classes):
+        raise ValueError("checkpoint meta.num_classes 与 classes 数量不一致")
+    image_size = meta.get("image_size", IMAGE_SIZE)
+    if not isinstance(image_size, int) or not 16 <= image_size <= 8192:
+        raise ValueError("checkpoint meta.image_size 不合法")
+    normalize = meta.get("normalize", {})
+    if not isinstance(normalize, dict):
+        raise ValueError("checkpoint meta.normalize 必须是对象")
+    for key in ("mean", "std"):
+        values = normalize.get(key)
+        if not isinstance(values, list) or len(values) != 3:
+            raise ValueError(f"checkpoint meta.normalize.{key} 必须是三个数字")
+
+
+def _load_checkpoint(path: str | Path, device: torch.device | str = "cpu") -> tuple[dict[str, Any], dict[str, Any]]:
+    checkpoint_path = Path(path)
+    if not checkpoint_path.exists():
+        raise FileNotFoundError(f"找不到模型权重 {checkpoint_path}，请先运行 python src/train.py")
+    try:
+        payload = torch.load(checkpoint_path, map_location=device, weights_only=True)
+    except Exception as exc:
+        raise ValueError(f"无法安全加载 checkpoint {checkpoint_path}: {exc}") from exc
+
+    if not isinstance(payload, dict):
+        raise ValueError("checkpoint 必须是包含 state_dict/meta 的字典")
+    state_dict = payload.get("state_dict", payload if all(torch.is_tensor(v) for v in payload.values()) else None)
+    if not isinstance(state_dict, dict) or not state_dict:
+        raise ValueError("checkpoint 缺少非空 state_dict")
+    if not all(torch.is_tensor(value) for value in state_dict.values()):
+        raise ValueError("checkpoint state_dict 只能包含张量")
+    meta = payload.get("meta", {})
+    if not isinstance(meta, dict):
+        raise ValueError("checkpoint meta 必须是对象")
+    _validate_meta(meta)
+    return state_dict, meta
+
+
+def validate_meta_compatibility(checkpoint_meta: dict[str, Any], config_meta: dict[str, Any]) -> None:
+    """Reject a config that would change labels, preprocessing, or model semantics."""
+    for field in CRITICAL_META_FIELDS:
+        if field not in config_meta:
+            continue
+        if config_meta[field] != checkpoint_meta.get(field, config_meta[field]):
+            raise ValueError(f"model_config 与 checkpoint 的 {field} 不一致")
+    config_classes = config_meta.get("classes")
+    if config_classes is not None and len(config_classes) != len(checkpoint_meta.get("classes", config_classes)):
+        raise ValueError("model_config 与 checkpoint 的类别数量不一致")
+
+
+def save_checkpoint(path: str | Path, model: nn.Module, meta: dict[str, Any]) -> None:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = {"state_dict": model.state_dict(), "meta": meta}
@@ -118,9 +167,8 @@ def save_checkpoint(
 
 
 def read_meta(path: str | Path) -> dict[str, Any]:
-    """只读 checkpoint 里的 meta，不加载权重，用于快速查看模型信息。"""
-    payload = torch.load(Path(path), map_location="cpu", weights_only=False)
-    return payload.get("meta", {})
+    _, meta = _load_checkpoint(path, device="cpu")
+    return meta
 
 
 def load_model(
@@ -128,22 +176,19 @@ def load_model(
     device: torch.device | str = "cpu",
     num_classes: int | None = None,
 ) -> tuple[nn.Module, dict[str, Any]]:
-    """加载 checkpoint 并切到 eval 模式，返回 (model, meta)。"""
-    checkpoint_path = Path(checkpoint_path)
-    if not checkpoint_path.exists():
-        raise FileNotFoundError(f"找不到模型权重 {checkpoint_path}，请先运行 python src/train.py")
-
-    payload = torch.load(checkpoint_path, map_location=device, weights_only=False)
-    state_dict = payload.get("state_dict", payload)
-    meta = payload.get("meta", {})
-
+    state_dict, meta = _load_checkpoint(checkpoint_path, device=device)
     arch = meta.get("arch", "resnet18")
     classes = meta.get("classes", list(CLASSES))
     if num_classes is None:
         num_classes = len(classes)
+    if num_classes != len(classes):
+        raise ValueError("checkpoint 的 num_classes 与类别列表不一致")
 
     model = build_model(arch, num_classes=num_classes, pretrained=False)
-    model.load_state_dict(state_dict)
+    try:
+        model.load_state_dict(state_dict)
+    except Exception as exc:
+        raise ValueError(f"checkpoint state_dict 与 {arch} 结构不匹配: {exc}") from exc
     model.to(device)
     model.eval()
     return model, meta
@@ -152,13 +197,19 @@ def load_model(
 def default_meta(
     arch: str = "resnet18",
     image_size: int = IMAGE_SIZE,
-    metrics: dict[str, Any] | None = None,
+    metrics: dict[str, float] | None = None,
     extra: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """构造写入 checkpoint 的标准元信息。"""
+    extra = extra or {}
+    freeze_backbone = bool(extra.get("freeze_backbone", False))
+    if arch == "resnet18":
+        strategy = "冻结主干线性探针" if freeze_backbone else "全量微调"
+        model_name = f"ResNet18（ImageNet 预训练，{strategy}）"
+    else:
+        model_name = "四层卷积网络（从零训练）"
     meta: dict[str, Any] = {
         "arch": arch,
-        "model_name": f"ResNet18（ImageNet 预训练，微调）" if arch == "resnet18" else "四层卷积网络（从零训练）",
+        "model_name": model_name,
         "model_version": MODEL_VERSIONS.get(arch, f"{arch}-v1"),
         "classes": list(CLASSES),
         "classes_zh": dict(CLASSES_ZH),
@@ -168,13 +219,11 @@ def default_meta(
     }
     if metrics:
         meta["metrics"] = metrics
-    if extra:
-        meta.update(extra)
+    meta.update(extra)
     return meta
 
 
 def write_model_config(path: str | Path, meta: dict[str, Any]) -> None:
-    """把元信息落成 models/model_config.json，供服务与前端读取。"""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")

@@ -1,6 +1,6 @@
 {
   "arch": "resnet18",
-  "model_name": "ResNet18（ImageNet 预训练，微调）",
+  "model_name": "ResNet18（ImageNet 预训练，全量微调）",
   "model_version": "resnet18-v1",
   "classes": [
     "daisy",
@@ -35,7 +35,7 @@
     "val_acc": 0.959854,
     "val_f1_macro": 0.959444
   },
-  "trained_at": "2026-12-02T12:34:10",
+  "trained_at": "2026-12-02T12:25:41",
   "run_name": "resnet18_finetune_lr3e-4",
   "epochs_planned": 12,
   "best_epoch": 10,

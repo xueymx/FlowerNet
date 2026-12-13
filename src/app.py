@@ -1,16 +1,7 @@
-"""FastAPI 服务入口：加载 best_model.pth，提供推理接口，并托管前端页面。
+"""FastAPI inference service for the flower classifier.
 
-设计要点：
-1. 模型在启动时加载一次并常驻内存。加载失败直接拒绝启动——不允许服务在
-   「模型缺失」状态下对外提供接口，否则前端会拿到看似正常但毫无意义的预测。
-2. 推理放在线程池里跑。PyTorch 前向是同步阻塞的，直接写在 async 函数里
-   会卡住事件循环，实时识别模式连续发帧时会明显掉帧。
-3. 实时识别与图片识别共用 /predict，前端抓帧后同样以 multipart 提交，
-   服务端不区分来源，也就不存在两套推理逻辑漂移的问题。
-
-启动：
-    python src/app.py
-    uvicorn app:app --app-dir src --host 127.0.0.1 --port 8000
+The service loads one checkpoint at startup, validates its metadata contract,
+and serves both uploaded-image and camera-frame inference through /predict.
 """
 
 from __future__ import annotations
@@ -26,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 import torch
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -36,15 +27,17 @@ from starlette.concurrency import run_in_threadpool
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from dataset import CLASSES, CLASSES_ZH, build_transforms  # noqa: E402
-from model import load_model  # noqa: E402
+from model import load_model, sha256_file, validate_meta_compatibility  # noqa: E402
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = ROOT_DIR / "frontend"
 MODEL_PATH = Path(os.environ.get("FLOWER_MODEL", ROOT_DIR / "models" / "best_model.pth"))
+MODEL_SHA256 = os.environ.get("FLOWER_MODEL_SHA256", "").strip().lower()
 CONFIG_PATH = Path(os.environ.get("FLOWER_CONFIG", ROOT_DIR / "models" / "model_config.json"))
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
-ALLOWED_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
+MAX_IMAGE_PIXELS = 40_000_000
+ALLOWED_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp"}
 LOW_CONFIDENCE = 0.60
 
 logging.basicConfig(
@@ -67,16 +60,25 @@ async def lifespan(app: FastAPI):
             "或用环境变量 FLOWER_MODEL 指定其它权重路径。"
         )
 
+    if MODEL_SHA256:
+        actual_sha256 = sha256_file(MODEL_PATH)
+        if actual_sha256 != MODEL_SHA256:
+            raise RuntimeError(
+                f"模型 SHA-256 校验失败：期望 {MODEL_SHA256}，实际 {actual_sha256}"
+            )
+
     logger.info("加载模型 %s", MODEL_PATH)
-    model, meta = load_model(MODEL_PATH, device=device)
+    model, checkpoint_meta = load_model(MODEL_PATH, device=device)
+    meta = checkpoint_meta
 
     if CONFIG_PATH.exists():
-        try:
-            file_meta = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
-            # 配置文件优先：它可能比 checkpoint 内的 meta 更新（例如补了指标）
-            meta = {**meta, **{k: v for k, v in file_meta.items() if v is not None}}
-        except json.JSONDecodeError:
-            logger.warning("model_config.json 解析失败，改用 checkpoint 内的元信息")
+        file_meta = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+        validate_meta_compatibility(checkpoint_meta, file_meta)
+        # Only display/statistics fields may be refreshed; semantic fields must match.
+        meta = {
+            **checkpoint_meta,
+            **{key: value for key, value in file_meta.items() if value is not None},
+        }
 
     image_size = int(meta.get("image_size", 224))
     state.update(
@@ -107,10 +109,10 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# 前端可能以 file:// 直接打开（Origin 为 null），开发期放开跨域
+# Loopback origins and file:// pages (Origin: null) are supported without wildcard CORS.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origin_regex=r"^(http://(?:localhost|127\.0\.0\.1)(?::\d+)?|null)$",
     allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
@@ -118,7 +120,6 @@ app.add_middleware(
 
 
 def _infer(image_bytes: bytes) -> dict[str, Any]:
-    """同步推理，由 run_in_threadpool 调用。"""
     model = state["model"]
     transform = state["transform"]
     classes = state["classes"]
@@ -126,8 +127,11 @@ def _infer(image_bytes: bytes) -> dict[str, Any]:
     device = state["device"]
 
     with Image.open(io.BytesIO(image_bytes)) as raw:
-        raw.verify()  # 先验一次，快速识别扩展名伪装的非图片文件
+        raw.verify()
     with Image.open(io.BytesIO(image_bytes)) as raw:
+        width, height = raw.size
+        if width * height > MAX_IMAGE_PIXELS:
+            raise ValueError("图片像素尺寸过大")
         image = ImageOps.exif_transpose(raw).convert("RGB")
 
     tensor = transform(image).unsqueeze(0).to(device)
@@ -136,14 +140,22 @@ def _infer(image_bytes: bytes) -> dict[str, Any]:
         probs = torch.softmax(model(tensor), dim=1)[0]
     latency_ms = (time.perf_counter() - started) * 1000
 
+    probabilities = [
+        {
+            "class": name,
+            "label_zh": classes_zh.get(name, name),
+            "score": round(float(score), 6),
+        }
+        for name, score in zip(classes, probs.tolist())
+    ]
     top_prob, top_idx = probs.topk(min(3, len(classes)))
     top3 = [
         {
-            "class": classes[i],
-            "label_zh": classes_zh.get(classes[i], classes[i]),
-            "score": round(float(p), 6),
+            "class": classes[index],
+            "label_zh": classes_zh.get(classes[index], classes[index]),
+            "score": round(float(score), 6),
         }
-        for p, i in zip(top_prob.tolist(), top_idx.tolist())
+        for score, index in zip(top_prob.tolist(), top_idx.tolist())
     ]
     best = top3[0]
     meta = state["meta"]
@@ -152,6 +164,7 @@ def _infer(image_bytes: bytes) -> dict[str, Any]:
         "label_zh": best["label_zh"],
         "confidence": best["score"],
         "top3": top3,
+        "probabilities": probabilities,
         "low_confidence": best["score"] < LOW_CONFIDENCE,
         "latency_ms": round(latency_ms, 2),
         "model_version": meta.get("model_version", "unknown"),
@@ -199,10 +212,9 @@ async def model_info() -> dict[str, Any]:
 
 
 @app.post("/predict", summary="图片推理")
-async def predict(file: UploadFile = File(...)) -> JSONResponse:
+async def predict(request: Request, file: UploadFile = File(...)) -> JSONResponse:
     if "model" not in state:
         raise HTTPException(status_code=503, detail="模型未就绪，请稍后重试")
-
     if not file.filename:
         raise HTTPException(status_code=400, detail="缺少文件")
 
@@ -213,38 +225,53 @@ async def predict(file: UploadFile = File(...)) -> JSONResponse:
             detail=f"不支持的文件类型 {suffix or '（无扩展名）'}，请上传 JPG、PNG 或 WEBP",
         )
 
-    payload = await file.read()
+    content_length = request.headers.get("content-length")
+    if content_length:
+        try:
+            if int(content_length) > MAX_UPLOAD_BYTES + 64 * 1024:
+                raise HTTPException(status_code=413, detail="图片超过 10 MB，请压缩后重试")
+        except ValueError:
+            raise HTTPException(status_code=400, detail="无效的 Content-Length") from None
+
+    payload = bytearray()
+    while True:
+        chunk = await file.read(1024 * 1024)
+        if not chunk:
+            break
+        payload.extend(chunk)
+        if len(payload) > MAX_UPLOAD_BYTES:
+            raise HTTPException(status_code=413, detail="图片超过 10 MB，请压缩后重试")
     if not payload:
         raise HTTPException(status_code=400, detail="文件为空，请重新选择")
-    if len(payload) > MAX_UPLOAD_BYTES:
-        raise HTTPException(status_code=413, detail="图片超过 10 MB，请压缩后重试")
+    payload_bytes = bytes(payload)
 
     started = time.perf_counter()
     try:
-        result = await run_in_threadpool(_infer, payload)
-    except (UnidentifiedImageError, OSError):
+        result = await run_in_threadpool(_infer, payload_bytes)
+    except (UnidentifiedImageError, OSError, ValueError):
         raise HTTPException(status_code=400, detail="文件不是有效图片") from None
-    except Exception as exc:  # noqa: BLE001 - 兜底，避免裸异常变成 500 白页
+    except Exception as exc:  # noqa: BLE001
         logger.exception("推理失败")
-        raise HTTPException(status_code=500, detail=f"预测失败，请重试（{type(exc).__name__}）") from None
+        raise HTTPException(
+            status_code=500,
+            detail=f"预测失败，请重试（{type(exc).__name__}）",
+        ) from None
 
     total_ms = (time.perf_counter() - started) * 1000
     logger.info(
         "%s -> %s %.3f | 推理 %.1f ms | 往返 %.1f ms | %d KB",
-        file.filename, result["label_zh"], result["confidence"],
-        result["latency_ms"], total_ms, len(payload) // 1024,
+        "upload", result["label_zh"], result["confidence"],
+        result["latency_ms"], total_ms, len(payload_bytes) // 1024,
     )
     return JSONResponse(content=result)
 
 
 @app.get("/api/info", include_in_schema=False)
 async def api_info() -> dict[str, Any]:
-    """给前端做连通性自检用的轻量接口。"""
     return {"service": "flower-classifier", "ready": "model" in state, "version": "1.0.0"}
 
 
 if FRONTEND_DIR.is_dir():
-    # 必须放在所有 API 路由之后挂载，否则 "/" 会吞掉全部请求
     app.mount("/", StaticFiles(directory=str(FRONTEND_DIR), html=True), name="frontend")
     logger.info("已挂载前端静态目录 %s", FRONTEND_DIR)
 else:

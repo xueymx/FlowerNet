@@ -42,8 +42,11 @@ set "PIP_MIRROR=https://mirrors.aliyun.com/pypi/simple/"
 set "PIP_HOST=mirrors.aliyun.com"
 set "PIP_FALLBACK=https://pypi.tuna.tsinghua.edu.cn/simple"
 set "PIP_FALLBACK_HOST=pypi.tuna.tsinghua.edu.cn"
-set "DATA_URL=https://modelscope.cn/datasets/xlw362541268/flower_photos/resolve/master/flower_photos.tgz"
-set "PORT=8000"
+if not defined DATA_URL set "DATA_URL=https://modelscope.cn/datasets/xlw362541268/flower_photos/resolve/master/flower_photos.tgz"
+if not defined DATA_SHA256 set "DATA_SHA256="
+if defined FLOWER_PORT set "PORT=%FLOWER_PORT%"
+if not defined PORT set "PORT=8000"
+if not defined BOARD_PORT set "BOARD_PORT=6006"
 set "MIN_MAJOR=3"
 set "MIN_MINOR=10"
 
@@ -71,6 +74,7 @@ if /i "%~1"=="/serve"     set "MODE=serve"
 if /i "%~1"=="/nobrowser" set "OPEN_BROWSER=0"
 if /i "%~2"=="/nobrowser" set "OPEN_BROWSER=0"
 if /i "%~1"=="/check"     goto :only_check
+if /i "%~1"=="/board"     goto :only_board
 if /i "%~1"=="/?"         goto :help
 if /i "%~1"=="-h"         goto :help
 if /i "%~1"=="--help"     goto :help
@@ -153,12 +157,12 @@ for /f "tokens=1,2 delims=." %%a in ("!PYVER!") do (
   set "PYMAJ=%%a"
   set "PYMIN=%%b"
 )
-if !PYMAJ! LSS %MIN_MAJ% (
-  echo   [ERROR] Python 版本过低: !PYVER!，需要 %MIN_MAJ%.%MIN_MINOR% 或更高。
+if !PYMAJ! LSS %MIN_MAJOR% (
+  echo   [ERROR] Python 版本过低: !PYVER!，需要 %MIN_MAJOR%.%MIN_MINOR% 或更高。
   exit /b 1
 )
-if !PYMAJ! EQU %MIN_MAJ% if !PYMIN! LSS %MIN_MINOR% (
-  echo   [ERROR] Python 版本过低: !PYVER!，需要 %MIN_MAJ%.%MIN_MINOR% 或更高。
+if !PYMAJ! EQU %MIN_MAJOR% if !PYMIN! LSS %MIN_MINOR% (
+  echo   [ERROR] Python 版本过低: !PYVER!，需要 %MIN_MAJOR%.%MIN_MINOR% 或更高。
   exit /b 1
 )
 echo   [OK] Python !PYVER!  ^(%PYEXE%^)
@@ -209,19 +213,21 @@ echo   首次安装依赖（torch 等约 200-300 MB），通常 5-15 分钟...
 echo   镜像源: %PIP_MIRROR%
 echo.
 
-"%VENVPY%" -m pip install --upgrade pip -i %PIP_MIRROR% --trusted-host %PIP_HOST% --quiet
+"%VENVPY%" -m pip install --upgrade pip -i %PIP_MIRROR% --quiet
 if errorlevel 1 echo   [WARN] pip 升级失败，继续安装依赖...
 
 echo   正在安装，请勿关闭窗口...
-"%VENVPY%" -m pip install -r requirements.txt -i %PIP_MIRROR% --trusted-host %PIP_HOST% --retries 3 --timeout 60
+set "REQFILE=requirements.lock.txt"
+if not exist "%REQFILE%" set "REQFILE=requirements.txt"
+"%VENVPY%" -m pip install -r "%REQFILE%" -i %PIP_MIRROR% --retries 3 --timeout 60
 if errorlevel 1 (
   echo.
   echo   [WARN] 阿里云镜像失败，改用清华镜像重试...
-  "%VENVPY%" -m pip install -r requirements.txt -i %PIP_FALLBACK% --trusted-host %PIP_FALLBACK_HOST% --retries 3 --timeout 60
+  "%VENVPY%" -m pip install -r "%REQFILE%" -i %PIP_FALLBACK% --retries 3 --timeout 60
 )
 if errorlevel 1 (
   echo   [ERROR] 依赖安装失败。请检查网络后手动执行:
-  echo       %VENVPY% -m pip install -r requirements.txt -i %PIP_MIRROR%
+  echo       %VENVPY% -m pip install -r "%REQFILE%" -i %PIP_MIRROR%
   exit /b 1
 )
 
@@ -277,6 +283,25 @@ if not exist "%TGZ%" (
 )
 
 echo.
+if defined DATA_SHA256 (
+  certutil -hashfile "%TGZ%" SHA256 > "dataset\_extract\archive.sha256"
+  set "ACTUAL_SHA256="
+  for /f "skip=1 tokens=*" %%h in (dataset\_extract\archive.sha256) do if not defined ACTUAL_SHA256 set "ACTUAL_SHA256=%%h"
+  set "ACTUAL_SHA256=!ACTUAL_SHA256: =!"
+  if /i not "!ACTUAL_SHA256!"=="%DATA_SHA256%" (
+    echo   [ERROR] 数据包 SHA-256 校验失败。
+    echo       期望: %DATA_SHA256%
+    echo       实际: !ACTUAL_SHA256!
+    exit /b 1
+  )
+  echo   [OK] 数据包 SHA-256 校验通过
+)
+
+"%VENVPY%" src\verify_archive.py "%TGZ%"
+if errorlevel 1 (
+  echo   [ERROR] 压缩包安全检查失败，未执行解压。
+  exit /b 1
+)
 echo   正在解压...
 tar -xzf "%TGZ%" -C "dataset\_extract"
 if errorlevel 1 (
@@ -304,19 +329,32 @@ if not exist "dataset\flowers\daisy" (
 del /q "%TGZ%" >nul 2>&1
 rmdir /s /q "dataset\_extract" >nul 2>&1
 echo   [OK] 数据集已就绪
+set "DATA_VERIFY_DEEP=1"
 
 :check_manifest
+set "VERIFY_ARGS="
+if "%DATA_VERIFY_DEEP%"=="1" set "VERIFY_ARGS=--deep"
 if exist "dataset\dataset_manifest.csv" (
-  echo   [OK] 划分清单已存在  ^(dataset_manifest.csv^)
-  exit /b 0
+  "%VENVPY%" src\verify_data.py --data dataset %VERIFY_ARGS%
+  if not errorlevel 1 (
+    echo   [OK] 划分清单与图片一致  ^(dataset_manifest.csv^)
+    exit /b 0
+  )
+  echo   [WARN] 现有清单与图片不一致，正在重新生成...
 )
+
 echo   正在生成划分清单（感知哈希去重，约 1-3 分钟）...
 "%VENVPY%" src\prepare_data.py --raw dataset\flowers --out dataset --phash-threshold 5 --seed 42
 if errorlevel 1 (
   echo   [ERROR] 生成划分清单失败。
   exit /b 1
 )
-echo   [OK] 划分清单已生成
+"%VENVPY%" src\verify_data.py --data dataset --deep
+if errorlevel 1 (
+  echo   [ERROR] 新生成的数据清单未通过完整性校验。
+  exit /b 1
+)
+echo   [OK] 划分清单已生成并通过深度校验
 exit /b 0
 
 
@@ -448,6 +486,7 @@ call :ensure_venv
 if errorlevel 1 goto :fail
 call :ensure_deps
 if errorlevel 1 goto :fail
+set "DATA_VERIFY_DEEP=1"
 call :ensure_data
 if errorlevel 1 goto :fail
 echo.
@@ -480,6 +519,63 @@ call :launch
 goto :done
 
 
+:only_board
+echo.
+echo   [BOARD] TensorBoard 训练过程可视化
+echo   ------------------------------------------------------------
+if not exist "%VENVPY%" (
+  echo   [ERROR] 虚拟环境不存在，请先运行: 一键启动.bat /setup
+  goto :fail
+)
+"%VENVPY%" -c "import tensorboard" >nul 2>&1
+if errorlevel 1 (
+  echo   [WARN] 未检测到 tensorboard，正在安装依赖...
+  call :ensure_deps
+  if errorlevel 1 goto :fail
+)
+
+set "EVCOUNT=0"
+if exist "runs" for /f %%n in ('dir /b /s "runs\events.out.tfevents.*" 2^>nul ^| find /c /v ""') do set "EVCOUNT=%%n"
+if !EVCOUNT! EQU 0 (
+  echo   [WARN] runs\ 下没有事件文件，打开后曲线会是空的。
+  echo          先训练一次: 一键启动.bat /train
+  echo.
+  choice /c YN /n /m "  仍然启动 TensorBoard 吗？(Y/N) "
+  if errorlevel 2 goto :done
+) else (
+  echo   [OK] 找到 !EVCOUNT! 个事件文件
+)
+
+netstat -ano | findstr ":%BOARD_PORT% " | findstr LISTENING >nul 2>&1
+if not errorlevel 1 (
+  echo.
+  echo   [WARN] 端口 %BOARD_PORT% 已被占用，可能已有一个 TensorBoard 在运行。
+  echo          查看: http://127.0.0.1:%BOARD_PORT%
+  echo.
+  choice /c YN /n /m "  仍要再启动一个吗？(Y/N) "
+  if errorlevel 2 goto :done
+)
+
+echo.
+echo ============================================================
+echo   TensorBoard 地址: http://127.0.0.1:%BOARD_PORT%
+echo   日志目录: %~dp0runs
+echo   三个实验按颜色分组；F1/val_macro 即选模依据
+echo   按 Ctrl+C 停止
+echo ============================================================
+echo.
+
+if "%OPEN_BROWSER%"=="1" start "" /min cmd /c "timeout /t 5 /nobreak >nul & start http://127.0.0.1:%BOARD_PORT%"
+
+"%VENVPY%" -m tensorboard.main --logdir "%~dp0runs" --host 127.0.0.1 --port %BOARD_PORT%
+if errorlevel 1 (
+  echo.
+  echo   [ERROR] TensorBoard 异常退出，请查看上方报错。
+  exit /b 1
+)
+goto :done
+
+
 :: ============================================================
 ::  输出与退出
 :: ============================================================
@@ -506,11 +602,13 @@ echo   /setup        只准备 Python 环境与依赖，不启动
 echo   /data         只下载数据集并生成划分清单
 echo   /train        训练模型（CPU 约 50 分钟）
 echo   /serve        跳过环境检查，直接启动服务
+echo   /board        启动 TensorBoard 查看训练曲线（默认 6006 端口）
 echo   /check        只做只读诊断，逐项报告环境状态（排障用）
 echo   /nobrowser    启动后不自动打开浏览器（可与其它选项组合）
 echo   /?            显示本帮助
 echo.
 echo 环境变量: FLOWER_PORT 控制端口（默认 %PORT%）
+echo           BOARD_PORT 控制 TensorBoard 端口（默认 %BOARD_PORT%）
 echo 依赖镜像: 阿里云 PyPI，失败自动切换清华源
 echo 数据镜像: ModelScope（国内直连，无需手动下载）
 echo.

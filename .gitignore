@@ -15,7 +15,11 @@ dataset/_download/
 dataset/_extract/
 
 # 训练产物
-runs/
+runs/*
+!runs/*/
+runs/*/events.out.tfevents.*
+!runs/*/history.csv
+!runs/*/history.json
 models/*.pth
 models/*.pt
 
@@ -23,6 +27,10 @@ models/*.pt
 *.log
 ~$*
 _dev/
+report/*
+docs/*
+*.docx
+video/*
 
 # 编辑器 / 系统
 .vscode/

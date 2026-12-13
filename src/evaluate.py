@@ -177,22 +177,29 @@ def main(argv: list[str] | None = None) -> int:
         f"混淆矩阵 · {args.split} 集（n={len(labels)}，准确率 {accuracy:.2%}）",
     )
 
-    # 3) 错误样本清单，供报告里做错误分析
-    error_rows = [
+    # 3) 逐样本预测与错误清单，供报告直接引用真实预测结果
+    prediction_rows = [
         {
             "relpath": samples[i][0],
             "真实": CLASSES_ZH[CLASSES[labels_array[i]]],
             "预测": CLASSES_ZH[CLASSES[preds_array[i]]],
+            "真实类别": CLASSES[labels_array[i]],
+            "预测类别": CLASSES[preds_array[i]],
             "置信度": round(confidences[i], 4),
+            "是否正确": labels_array[i] == preds_array[i],
         }
         for i in range(len(labels_array))
-        if labels_array[i] != preds_array[i]
     ]
+    with (args.out / f"predictions_{args.split}.csv").open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(prediction_rows[0]))
+        writer.writeheader()
+        writer.writerows(prediction_rows)
+
+    error_rows = [row for row in prediction_rows if not row["是否正确"]]
     with (args.out / f"errors_{args.split}.csv").open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=["relpath", "真实", "预测", "置信度"])
         writer.writeheader()
-        writer.writerows(error_rows)
-
+        writer.writerows({key: row[key] for key in ("relpath", "真实", "预测", "置信度")} for row in error_rows)
     metrics = {
         "split": args.split,
         "model": str(args.model),
