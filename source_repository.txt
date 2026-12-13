@@ -3,7 +3,7 @@
 仓库可见性：公开
 
 说明：
-1. 远端 origin 已配置为该地址，默认分支 main。
+1. 远端 origin 已配置为该地址，默认分支 master。
 2. 未登录状态下可直接访问，用于评阅时代码核对。
 3. dataset/flowers/ 与 models/*.pth 不入库。权重应通过训练生成，或从带 SHA-256 清单的发布附件获取；
    服务可通过 FLOWER_MODEL_SHA256 强制校验外部权重。
