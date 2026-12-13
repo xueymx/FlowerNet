@@ -48,7 +48,7 @@ if defined FLOWER_PORT set "PORT=%FLOWER_PORT%"
 if not defined PORT set "PORT=8000"
 if not defined BOARD_PORT set "BOARD_PORT=6006"
 set "MIN_MAJOR=3"
-set "MIN_MINOR=10"
+set "MIN_MINOR=12"
 
 set "VENVPY=.venv\Scripts\python.exe"
 
@@ -127,61 +127,104 @@ goto :done
 
 :check_python
 set "PYEXE="
-for %%c in (python py) do (
-  if not defined PYEXE (
-    %%c --version >nul 2>&1
-    if not errorlevel 1 (
-      if /i "%%c"=="py" (
-        py -3 --version >nul 2>&1
-        if not errorlevel 1 set "PYEXE=py -3"
-      ) else (
-        set "PYEXE=python"
-      )
-    )
-  )
-)
-if not defined PYEXE (
-  echo   [ERROR] 未找到 Python。请先安装 Python 3.10 或更高版本。
-  echo       下载地址: https://www.python.org/downloads/
-  echo       安装时请勾选 "Add Python to PATH"。
-  exit /b 1
-)
-
 set "PYVER="
-for /f "tokens=2" %%v in ('%PYEXE% --version 2^>^&1') do set "PYVER=%%v"
-if not defined PYVER (
-  echo   [ERROR] 无法读取 Python 版本 ^(%PYEXE% --version 无输出^)。
-  exit /b 1
+
+:: 1) 已有可用的 .venv 且版本达标, 直接复用, 不要求 PATH 上的 python 达标
+if not exist "%VENVPY%" goto :cp_scan
+"%VENVPY%" -c "import sys" >nul 2>&1
+if errorlevel 1 goto :cp_scan
+set "VENVVER="
+for /f "tokens=2" %%v in ('"%VENVPY%" --version 2^>^&1') do set "VENVVER=%%v"
+call :ver_ok "!VENVVER!"
+if not errorlevel 1 goto :cp_reuse
+echo   [WARN] .venv 里的 Python !VENVVER! 低于 %MIN_MAJOR%.%MIN_MINOR%, 将重建
+
+:cp_scan
+:: 2) 依次尝试带版本号的入口, 取第一个达标的
+::    这里刻意不用 for (...) 块: cmd 执行完括号块后按字符数回退文件指针,
+::    遇到 UTF-8 中文会错位, 后续行被读成乱码命令。
+call :try_py "py -3.13"
+if defined PYEXE goto :cp_ok
+call :try_py "py -3.12"
+if defined PYEXE goto :cp_ok
+call :try_py "py -3"
+if defined PYEXE goto :cp_ok
+call :try_py "python"
+if defined PYEXE goto :cp_ok
+call :try_py "python3"
+if defined PYEXE goto :cp_ok
+echo   [ERROR] 未找到 Python %MIN_MAJOR%.%MIN_MINOR% 或更高版本。
+echo       Need Python 3.12+ : torch 2.15 and fastapi 0.165 have no 3.10 / 3.11 wheels.
+echo       Download: https://www.python.org/downloads/
+echo       Tick "Add Python to PATH", reopen the terminal, then run again.
+exit /b 1
+
+:cp_reuse
+echo   [OK] Python !VENVVER!  ^(.venv 已存在, 直接复用^)
+set "PYEXE=%VENVPY%"
+set "PYVER=!VENVVER!"
+exit /b 0
+
+:cp_ok
+echo   [OK] Python !PYVER!  ^(!PYEXE!^)
+exit /b 0
+
+
+:ver_ok
+:: %1 = 版本串, 形如 3.13.14; 达标返回 0, 否则 1
+set "VMAJ="
+set "VMIN="
+for /f "tokens=1,2 delims=." %%a in ("%~1") do (
+  set "VMAJ=%%a"
+  set "VMIN=%%b"
 )
-for /f "tokens=1,2 delims=." %%a in ("!PYVER!") do (
-  set "PYMAJ=%%a"
-  set "PYMIN=%%b"
-)
-if !PYMAJ! LSS %MIN_MAJOR% (
-  echo   [ERROR] Python 版本过低: !PYVER!，需要 %MIN_MAJOR%.%MIN_MINOR% 或更高。
-  exit /b 1
-)
-if !PYMAJ! EQU %MIN_MAJOR% if !PYMIN! LSS %MIN_MINOR% (
-  echo   [ERROR] Python 版本过低: !PYVER!，需要 %MIN_MAJOR%.%MIN_MINOR% 或更高。
-  exit /b 1
-)
-echo   [OK] Python !PYVER!  ^(%PYEXE%^)
+if not defined VMAJ exit /b 1
+echo(!VMAJ!| findstr /r "^[0-9][0-9]*$" >nul
+if errorlevel 1 exit /b 1
+echo(!VMIN!| findstr /r "^[0-9][0-9]*$" >nul
+if errorlevel 1 exit /b 1
+if !VMAJ! LSS %MIN_MAJOR% exit /b 1
+if !VMAJ! GTR %MIN_MAJOR% exit /b 0
+if !VMIN! LSS %MIN_MINOR% exit /b 1
+exit /b 0
+
+
+:try_py
+:: %1 = 候选入口, 带引号, 可含空格; 成功则设置 PYEXE / PYVER
+%~1 --version >nul 2>&1
+if errorlevel 1 exit /b 1
+set "CANDVER="
+for /f "tokens=2" %%v in ('%~1 --version 2^>^&1') do set "CANDVER=%%v"
+if not defined CANDVER exit /b 1
+call :ver_ok "!CANDVER!"
+if errorlevel 1 exit /b 1
+set "PYEXE=%~1"
+set "PYVER=!CANDVER!"
 exit /b 0
 
 
 :ensure_venv
-if exist "%VENVPY%" (
-  "%VENVPY%" -c "import sys" >nul 2>&1
-  if not errorlevel 1 (
-    set "VENVVER="
-    for /f "tokens=2" %%v in ('"%VENVPY%" --version 2^>^&1') do set "VENVVER=%%v"
-    echo   [OK] 已存在虚拟环境 .venv  ^(Python !VENVVER!^)
-    exit /b 0
-  )
-  echo   [WARN] 虚拟环境已损坏，正在重建...
-  rmdir /s /q .venv >nul 2>&1
-)
+if not exist "%VENVPY%" goto :venv_create
+"%VENVPY%" -c "import sys" >nul 2>&1
+if errorlevel 1 goto :venv_broken
+set "VENVVER="
+for /f "tokens=2" %%v in ('"%VENVPY%" --version 2^>^&1') do set "VENVVER=%%v"
+call :ver_ok "!VENVVER!"
+if errorlevel 1 goto :venv_old
+echo   [OK] 已存在虚拟环境 .venv  ^(Python !VENVVER!^)
+exit /b 0
 
+:venv_old
+echo   [WARN] .venv 的 Python !VENVVER! 低于 %MIN_MAJOR%.%MIN_MINOR%, 正在重建...
+goto :venv_rebuild
+
+:venv_broken
+echo   [WARN] 虚拟环境已损坏，正在重建...
+
+:venv_rebuild
+rmdir /s /q .venv >nul 2>&1
+
+:venv_create
 if not defined PYEXE (
   call :check_python
   if errorlevel 1 exit /b 1

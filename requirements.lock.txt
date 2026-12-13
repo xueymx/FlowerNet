@@ -1,4 +1,7 @@
 # Complete environment lock used by the documented Python 3.13 / Windows CPU setup.
+# 需要 Python 3.12 及以上：本文件中 torch 2.15、fastapi 0.165、numpy 2.5、scipy 1.18、
+# contourpy 1.4 等 18 个钉版没有 3.10 / 3.11 的 wheel，低版本上 pip 会报
+# "No matching distribution found"。
 # Generate hashes on a networked release machine and verify them before distribution:
 #   python -m pip download -r requirements.lock.txt --dest wheelhouse
 #   python -m pip hash wheelhouse/*
