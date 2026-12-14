@@ -308,6 +308,7 @@ exit /b 0
 
 
 :ensure_data
+call :normalize_dataset
 if not exist "dataset\flowers" goto :data_download
 call :class_counts
 if errorlevel 1 goto :data_download
@@ -410,8 +411,31 @@ rem 必须显式跳过去: 这里直接往下会掉进 :class_counts 的 exit /b
 goto :check_manifest
 
 
+:normalize_dataset
+rem ModelScope 那个压缩包里是 daisy dandelion roses sunflowers tulips, 后三个是复数;
+rem 项目代码与清单用的是单数 rose sunflower tulip, 这里统一改名, 否则逐类点数会把
+rem 后三类算成 0 张, 误判成"数据集不完整"又去重下一遍 218 MB。
+if not exist "dataset\flowers" exit /b 0
+if exist "dataset\flowers\roses" if not exist "dataset\flowers\rose" move "dataset\flowers\roses" "dataset\flowers\rose" >nul 2>&1
+if exist "dataset\flowers\sunflowers" if not exist "dataset\flowers\sunflower" move "dataset\flowers\sunflowers" "dataset\flowers\sunflower" >nul 2>&1
+if exist "dataset\flowers\tulips" if not exist "dataset\flowers\tulip" move "dataset\flowers\tulips" "dataset\flowers\tulip" >nul 2>&1
+rem 单复数目录同时存在的半成品: 把复数的图片并进单数, 再删掉复数目录
+if exist "dataset\flowers\roses" call :merge_class rose roses
+if exist "dataset\flowers\sunflowers" call :merge_class sunflower sunflowers
+if exist "dataset\flowers\tulips" call :merge_class tulip tulips
+exit /b 0
+
+:merge_class
+rem %1 单数(保留)  %2 复数(并入后删除)
+echo   [WARN] 发现重复的类别目录 dataset\flowers\%2, 正在并入 %1 ...
+xcopy "dataset\flowers\%2\*" "dataset\flowers\%1\" /E /I /Y /Q >nul
+rmdir /s /q "dataset\flowers\%2" >nul 2>&1
+exit /b 0
+
+
 :class_counts
 :: 统计 dataset\flowers 下五类图片数; 任一类别少于 100 张或总数不足 3600 返回 1
+call :normalize_dataset
 set "CNT_daisy=0"
 set "CNT_dandelion=0"
 set "CNT_rose=0"

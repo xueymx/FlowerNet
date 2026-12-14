@@ -100,16 +100,38 @@ def deduplicate(items: list[dict], threshold: int) -> tuple[list[dict], list[dic
 # --------------------------------------------------------------------------- #
 # 扫描与划分
 # --------------------------------------------------------------------------- #
+# Kaggle / ModelScope 原始压缩包里后三类是复数目录名（roses、sunflowers、tulips），
+# 项目内部（CLASSES、清单、前端）一律用单数，这里做一次名字兜底，免得只认单数就报错。
+CLASS_DIR_ALIASES: dict[str, str] = {
+    "rose": "roses",
+    "sunflower": "sunflowers",
+    "tulip": "tulips",
+}
+
+
+def class_dir(root: Path, name: str) -> Path:
+    """返回某类别的实际目录，兼容 rose/roses 两种命名。"""
+    direct = root / name
+    if direct.is_dir():
+        return direct
+    alias = CLASS_DIR_ALIASES.get(name)
+    if alias:
+        alt = root / alias
+        if alt.is_dir():
+            return alt
+    return direct
+
+
 def locate_raw_dir(raw: Path) -> Path:
     """兼容两种解压结构：raw/<class>/*.jpg 或 raw/flowers/<class>/*.jpg。"""
     for root in (raw, raw / "flowers"):
-        if all((root / name).is_dir() for name in CLASSES):
+        if all(class_dir(root, name).is_dir() for name in CLASSES):
             return root
     # 报错时把每一类实际张数列出来，否则只看到一句「找不到五个类别目录」无从下手
     lines = [f"在 {raw} 下找不到完整的五个类别目录。各类实际张数："]
     for name in CLASSES:
-        class_dir = raw / name
-        count = len(list(class_dir.glob("*.jpg"))) if class_dir.is_dir() else "目录不存在"
+        directory = class_dir(raw, name)
+        count = len(list(directory.glob("*.jpg"))) if directory.is_dir() else "目录不存在"
         lines.append(f"  {name:<10} {count}")
     lines.append(f"期望结构：{raw}/{'|'.join(CLASSES)}/...jpg")
     raise SystemExit("\n".join(lines))
@@ -119,12 +141,12 @@ def scan_images(root: Path) -> list[dict]:
     """遍历五类目录，读取尺寸与感知哈希。"""
     items: list[dict] = []
     for label in CLASSES:
-        class_dir = root / label
+        class_path = class_dir(root, label)
         files = sorted(
-            p for p in class_dir.rglob("*") if p.suffix.lower() in IMAGE_SUFFIXES
+            p for p in class_path.rglob("*") if p.suffix.lower() in IMAGE_SUFFIXES
         )
         if not files:
-            print(f"[warn] 类别 {label} 目录为空：{class_dir}")
+            print(f"[warn] 类别 {label} 目录为空：{class_path}")
         for path in files:
             try:
                 with Image.open(path) as img:
