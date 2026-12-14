@@ -100,10 +100,12 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-PyPI 官方源下载 torch 约 250 MB，国内网络可换镜像：
+PyPI 官方源下载 torch 约 250 MB，国内网络可换镜像。同一条宽带实测取 3 MB 的速度：
+腾讯云 4.5 MB/s、华为云 4.0 MB/s、清华 1.9 MB/s、阿里云 0.18 MB/s（对锁文件里的新版本明显限速，
+pip 单线程下载会一直停在 100 KB/s 量级）：
 
 ```bash
-pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
+pip install -r requirements.txt -i https://mirrors.cloud.tencent.com/pypi/simple
 ```
 
 > 若镜像缺少 Python 3.13 的 torch 轮子（报 `No matching distribution found`），

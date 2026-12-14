@@ -38,10 +38,11 @@ title 花卉图像识别系统 - 一键启动
 :: ============================================================
 ::  可调参数（一般无需修改）
 :: ============================================================
-set "PIP_MIRROR=https://mirrors.aliyun.com/pypi/simple/"
-set "PIP_HOST=mirrors.aliyun.com"
-set "PIP_FALLBACK=https://pypi.tuna.tsinghua.edu.cn/simple"
-set "PIP_FALLBACK_HOST=pypi.tuna.tsinghua.edu.cn"
+:: 镜像源实测（2026-12，同一条宽带下取 3 MB，单位 kB/s）：
+::   腾讯云 4514 > 华为云 4060 > 清华 1922 >> 阿里云 179
+:: 阿里云对这个项目的锁文件版本明显限速，pip 单线程下载会被拖到 100 KB/s 量级。
+set "PIP_MIRROR=https://mirrors.cloud.tencent.com/pypi/simple"
+set "PIP_FALLBACK=https://repo.huaweicloud.com/repository/pypi/simple"
 if not defined DATA_URL set "DATA_URL=https://modelscope.cn/datasets/xlw362541268/flower_photos/resolve/master/flower_photos.tgz"
 if not defined DATA_SHA256 set "DATA_SHA256="
 if defined FLOWER_PORT set "PORT=%FLOWER_PORT%"
@@ -204,7 +205,7 @@ exit /b 0
 
 
 :ensure_venv
-if not exist "%VENVPY%" goto :venv_create
+if not exist "%VENVPY%" goto :venv_nopy
 "%VENVPY%" -c "import sys" >nul 2>&1
 if errorlevel 1 goto :venv_broken
 set "VENVVER="
@@ -222,6 +223,13 @@ goto :venv_rebuild
 echo   [WARN] 虚拟环境已损坏，正在重建...
 
 :venv_rebuild
+rmdir /s /q .venv >nul 2>&1
+goto :venv_create
+
+:venv_nopy
+rem .venv 目录在但 python.exe 不在(上次创建中断/被拦), 直接 venv 会报 WinError 183
+if not exist ".venv" goto :venv_create
+echo   [WARN] .venv 目录存在但缺少 python.exe，正在清除后重建...
 rmdir /s /q .venv >nul 2>&1
 
 :venv_create
@@ -262,16 +270,15 @@ echo   正在安装，请勿关闭窗口...
 set "REQFILE=requirements.lock.txt"
 if not exist "%REQFILE%" set "REQFILE=requirements.txt"
 "%VENVPY%" -m pip install -r "%REQFILE%" -i %PIP_MIRROR% --retries 3 --timeout 60
-if errorlevel 1 (
-  echo.
-  echo   [WARN] 阿里云镜像失败，改用清华镜像重试...
-  "%VENVPY%" -m pip install -r "%REQFILE%" -i %PIP_FALLBACK% --retries 3 --timeout 60
-)
-if errorlevel 1 (
-  echo   [ERROR] 依赖安装失败。请检查网络后手动执行:
-  echo       %VENVPY% -m pip install -r "%REQFILE%" -i %PIP_MIRROR%
-  exit /b 1
-)
+if not errorlevel 1 goto :deps_ok
+
+echo.
+echo   [WARN] 主镜像失败，改用备用镜像重试...
+echo          备用源: %PIP_FALLBACK%
+"%VENVPY%" -m pip install -r "%REQFILE%" -i %PIP_FALLBACK% --retries 3 --timeout 60
+if errorlevel 1 goto :deps_fail
+
+:deps_ok
 
 "%VENVPY%" -c "import torch, torchvision, fastapi, uvicorn, PIL, numpy, sklearn, matplotlib, tensorboard, tqdm" >nul 2>&1
 if errorlevel 1 (
@@ -281,6 +288,11 @@ if errorlevel 1 (
 call :read_torch_ver
 echo   [OK] 依赖安装完成  ^(torch !TORCHVER!^)
 exit /b 0
+
+:deps_fail
+echo   [ERROR] 依赖安装失败。请检查网络后手动执行:
+echo       %VENVPY% -m pip install -r "%REQFILE%" -i %PIP_MIRROR%
+exit /b 1
 
 
 :read_torch_ver
