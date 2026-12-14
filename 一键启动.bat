@@ -141,7 +141,7 @@ echo   [WARN] .venv 里的 Python !VENVVER! 低于 %MIN_MAJOR%.%MIN_MINOR%, 将�
 
 :cp_scan
 :: 2) 依次尝试带版本号的入口, 取第一个达标的
-::    这里刻意不用 for (...) 块: cmd 执行完括号块后按字符数回退文件指针,
+rem    这里刻意不用 for (...) 块: cmd 执行完括号块后按字符数回退文件指针,
 ::    遇到 UTF-8 中文会错位, 后续行被读成乱码命令。
 call :try_py "py -3.13"
 if defined PYEXE goto :cp_ok
@@ -246,8 +246,7 @@ exit /b 0
 :ensure_deps
 "%VENVPY%" -c "import torch, torchvision, fastapi, uvicorn, PIL, numpy, sklearn, matplotlib, tensorboard, tqdm" >nul 2>&1
 if not errorlevel 1 (
-  set "TORCHVER="
-  for /f "delims=" %%v in ('"%VENVPY%" -c "import torch;print(torch.__version__)" 2^>nul') do set "TORCHVER=%%v"
+  call :read_torch_ver
   echo   [OK] 依赖已就绪  ^(torch !TORCHVER!^)
   exit /b 0
 )
@@ -279,27 +278,44 @@ if errorlevel 1 (
   echo   [ERROR] 依赖装完仍无法导入，请查看上方报错信息。
   exit /b 1
 )
-set "TORCHVER="
-for /f "delims=" %%v in ('"%VENVPY%" -c "import torch;print(torch.__version__)" 2^>nul') do set "TORCHVER=%%v"
+call :read_torch_ver
 echo   [OK] 依赖安装完成  ^(torch !TORCHVER!^)
 exit /b 0
 
 
-:ensure_data
-set "NCLASS=0"
-if exist "dataset\flowers" (
-  for /d %%d in ("dataset\flowers\*") do set /a NCLASS+=1
-)
-if !NCLASS! GEQ 5 (
-  set "IMGCOUNT=0"
-  for /f %%n in ('dir /b /a-d "dataset\flowers\daisy" 2^>nul ^| find /c /v ""') do set "IMGCOUNT=%%n"
-  if !IMGCOUNT! GTR 100 (
-    echo   [OK] 数据集已存在  ^(5 个类别，daisy !IMGCOUNT! 张^)
-    goto :check_manifest
-  )
-)
+:read_torch_ver
+rem 取 torch 版本号。不能用 for /f: 命令行里同时出现两组引号时 cmd /c 会解析失败,
+:: 结果总是空字符串, 所以借一个临时文件取值。
+set "TORCHVER="
+set "TVFILE=%TEMP%\flowernet_torchver.txt"
+"%VENVPY%" -c "import torch;print(torch.__version__)" > "%TVFILE%" 2>nul
+if exist "%TVFILE%" set /p TORCHVER=<"%TVFILE%"
+del /q "%TVFILE%" >nul 2>&1
+if not defined TORCHVER set "TORCHVER=unknown"
+exit /b 0
 
+
+:ensure_data
+if not exist "dataset\flowers" goto :data_download
+call :class_counts
+if errorlevel 1 goto :data_download
+echo   [OK] 数据集已存在  ^(!CNT_TOTAL! 张^)
+goto :check_manifest
+
+:data_download
+:: 区分「没有」和「有但不完整」, 否则用户看到"未检测到数据集"会以为目录被删了。
+rem 这里刻意用 goto 而不是 if(...) 括号块: 括号块后面接中文 echo 会被 cmd 错位读取。
+if not exist "dataset\flowers" goto :data_msg_new
+echo   数据集不完整, 各类实际张数:
+echo       daisy !CNT_daisy!   dandelion !CNT_dandelion!   rose !CNT_rose!
+echo       sunflower !CNT_sunflower!   tulip !CNT_tulip!   total !CNT_TOTAL!
+echo   将重新下载并解压（约 218 MB）...
+goto :data_msg_done
+
+:data_msg_new
 echo   未检测到数据集，开始从 ModelScope 国内镜像下载（约 218 MB）...
+
+:data_msg_done
 echo   地址: %DATA_URL%
 echo.
 
@@ -352,29 +368,81 @@ if errorlevel 1 (
   exit /b 1
 )
 
-if exist "dataset\_extract\flower_photos\daisy" (
-  if not exist "dataset\flowers" mkdir "dataset\flowers"
-  xcopy "dataset\_extract\flower_photos\*" "dataset\flowers\" /E /I /Y /Q >nul
-) else (
-  for /d %%d in ("dataset\_extract\*") do (
-    if exist "%%d\daisy" (
-      if not exist "dataset\flowers" mkdir "dataset\flowers"
-      xcopy "%%d\*" "dataset\flowers\" /E /I /Y /Q >nul
-    )
-  )
-)
+call :extract_dataset
+call :class_counts
+if not errorlevel 1 goto :data_ready
 
-if not exist "dataset\flowers\daisy" (
-  echo   [ERROR] 解压后未找到类别目录，请检查压缩包内部结构。
-  exit /b 1
-)
+:: 拷完之后逐类点数, 不全就清空重来一次, 避免半成品被当成完整数据集
+echo   [WARN] extracted classes incomplete, clearing and re-extracting once...
+rmdir /s /q "dataset\flowers" >nul 2>&1
+call :extract_dataset
+call :class_counts
+if errorlevel 1 goto :data_incomplete
+goto :data_ready
 
+:data_incomplete
+echo   [ERROR] 数据集不完整, 各类实际张数如下:
+echo       daisy !CNT_daisy!   dandelion !CNT_dandelion!   rose !CNT_rose!
+echo       sunflower !CNT_sunflower!   tulip !CNT_tulip!   total !CNT_TOTAL!
+echo       请删除 dataset\flowers 后重跑, 或手动下载解压:
+echo       %DATA_URL%
+exit /b 1
+
+:data_ready
 del /q "%TGZ%" >nul 2>&1
 rmdir /s /q "dataset\_extract" >nul 2>&1
-echo   [OK] 数据集已就绪
+echo   [OK] 数据集已就绪  ^(!CNT_TOTAL! 张^)
 set "DATA_VERIFY_DEEP=1"
+rem 必须显式跳过去: 这里直接往下会掉进 :class_counts 的 exit /b, 提前返回调用方,
+:: 结果新解压的数据集没有划分清单, 后面训练/校验就报 manifest 缺失。
+goto :check_manifest
+
+
+:class_counts
+:: 统计 dataset\flowers 下五类图片数; 任一类别少于 100 张或总数不足 3600 返回 1
+set "CNT_daisy=0"
+set "CNT_dandelion=0"
+set "CNT_rose=0"
+set "CNT_sunflower=0"
+set "CNT_tulip=0"
+set "CNT_TOTAL=0"
+if not exist "dataset\flowers" exit /b 1
+:: 用纯 cmd 内建命令点数, 不依赖 find.exe (PATH 里若混入 Git 的 find 会解析失败)
+for %%c in (daisy dandelion rose sunflower tulip) do (
+  set "CNT_%%c=0"
+  for /f %%n in ('dir /b /a-d "dataset\flowers\%%c" 2^>nul') do set /a CNT_%%c+=1
+)
+set "CNT_BAD=0"
+for %%c in (daisy dandelion rose sunflower tulip) do (
+  if !CNT_%%c! LSS 100 set "CNT_BAD=1"
+  set /a CNT_TOTAL+=!CNT_%%c!
+)
+if !CNT_TOTAL! LSS 3600 set "CNT_BAD=1"
+if "!CNT_BAD!"=="1" exit /b 1
+exit /b 0
+
+
+:extract_dataset
+:: 把解压结果摊平到 dataset\flowers\<class>\*.jpg
+if exist "dataset\_extract\flower_photos\daisy" goto :extract_top
+for /d %%d in ("dataset\_extract\*") do (
+  if exist "%%d\daisy" (
+    if not exist "dataset\flowers" mkdir "dataset\flowers"
+    xcopy "%%d\*" "dataset\flowers\" /E /I /Y /Q >nul
+    exit /b 0
+  )
+)
+exit /b 1
+
+:extract_top
+if not exist "dataset\flowers" mkdir "dataset\flowers"
+xcopy "dataset\_extract\flower_photos\*" "dataset\flowers\" /E /I /Y /Q >nul
+exit /b 0
 
 :check_manifest
+rem 图片树不完整时绝不重生成清单: 否则会拿残缺数据集产出一份"看起来正常"的清单
+call :class_counts
+if errorlevel 1 goto :manifest_incomplete
 set "VERIFY_ARGS="
 if "%DATA_VERIFY_DEEP%"=="1" set "VERIFY_ARGS=--deep"
 if exist "dataset\dataset_manifest.csv" (
@@ -399,6 +467,13 @@ if errorlevel 1 (
 )
 echo   [OK] 划分清单已生成并通过深度校验
 exit /b 0
+
+:manifest_incomplete
+echo   [ERROR] dataset\flowers 下的图片不完整, 不能重新生成划分清单:
+echo       daisy !CNT_daisy!   dandelion !CNT_dandelion!   rose !CNT_rose!
+echo       sunflower !CNT_sunflower!   tulip !CNT_tulip!   total !CNT_TOTAL!
+echo       请删除 dataset\flowers 后重跑一键启动, 让脚本重新下载解压。
+exit /b 1
 
 
 :ensure_model
@@ -578,7 +653,8 @@ if errorlevel 1 (
 )
 
 set "EVCOUNT=0"
-if exist "runs" for /f %%n in ('dir /b /s "runs\events.out.tfevents.*" 2^>nul ^| find /c /v ""') do set "EVCOUNT=%%n"
+rem 不用 dir ^| find /c : PATH 里若混入 Git 的 find.exe 会解析失败, 这里纯 cmd 内建点数
+if exist "runs" for /f "delims=" %%f in ('dir /b /s "runs\events.out.tfevents.*" 2^>nul') do set /a EVCOUNT+=1
 if !EVCOUNT! EQU 0 (
   echo   [WARN] runs\ 下没有事件文件，打开后曲线会是空的。
   echo          先训练一次: 一键启动.bat /train

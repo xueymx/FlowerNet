@@ -102,16 +102,17 @@ def deduplicate(items: list[dict], threshold: int) -> tuple[list[dict], list[dic
 # --------------------------------------------------------------------------- #
 def locate_raw_dir(raw: Path) -> Path:
     """兼容两种解压结构：raw/<class>/*.jpg 或 raw/flowers/<class>/*.jpg。"""
-    if all((raw / name).is_dir() for name in CLASSES):
-        return raw
-    nested = raw / "flowers"
-    if nested.is_dir() and all((nested / name).is_dir() for name in CLASSES):
-        return nested
-    raise SystemExit(
-        f"在 {raw} 下找不到完整的五个类别目录。\n"
-        f"期望结构：{raw}/{'|'.join(CLASSES)}/...jpg\n"
-        "请从 Kaggle 下载 Flowers Recognition 数据集并解压到该目录。"
-    )
+    for root in (raw, raw / "flowers"):
+        if all((root / name).is_dir() for name in CLASSES):
+            return root
+    # 报错时把每一类实际张数列出来，否则只看到一句「找不到五个类别目录」无从下手
+    lines = [f"在 {raw} 下找不到完整的五个类别目录。各类实际张数："]
+    for name in CLASSES:
+        class_dir = raw / name
+        count = len(list(class_dir.glob("*.jpg"))) if class_dir.is_dir() else "目录不存在"
+        lines.append(f"  {name:<10} {count}")
+    lines.append(f"期望结构：{raw}/{'|'.join(CLASSES)}/...jpg")
+    raise SystemExit("\n".join(lines))
 
 
 def scan_images(root: Path) -> list[dict]:
